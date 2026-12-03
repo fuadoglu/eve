@@ -1,5 +1,16 @@
-import { EmptyState, MobileShell } from "../../design/mobile-shell";
+import { MobileShell } from "@/design/mobile-shell";
+import { PropertyDirectory } from "./property-directory";
+
+export const metadata = {
+  title: "Mənzillər | Eve",
+  robots: { index: false, follow: false },
+};
 
 export default function PropertiesPage() {
-  return <MobileShell><div className="page-heading"><p className="eyebrow">EVLƏRİNİZ</p><h1>Mənzillər</h1><p>İcazəniz olan bütün evlər burada görünəcək.</p></div><EmptyState title="Ev siyahısı yüklənməyib" detail="İcazəli evlər yalnız giriş və server bağlantısı tamamlandıqdan sonra göstəriləcək." /></MobileShell>;
+  return <MobileShell>
+    <div className="page-heading">
+      <h1>Mənzillər</h1>
+    </div>
+    <PropertyDirectory />
+  </MobileShell>;
 }
