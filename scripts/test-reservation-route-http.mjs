@@ -387,6 +387,34 @@ try {
   assert.equal(await page.getByRole("checkbox", { name: /E2E yeni ev/ }).isChecked(), true);
   assert.equal(await page.getByRole("checkbox", { name: /E2E test home/ }).isChecked(), false);
 
+  const guestExpenseOptions = await fetch(`${baseUrl}/properties/expenses/options`);
+  assert.equal(guestExpenseOptions.status, 401);
+  assert.equal(guestExpenseOptions.headers.get("cache-control"), "private, no-store");
+
+  await page.goto(`${baseUrl}/properties`);
+  await page.getByRole("link", { name: "Yeni xərc" }).click();
+  await page.getByLabel("Ev", { exact: true }).selectOption(propertyId);
+  await page.getByLabel("Məbləğ (AZN)", { exact: true }).fill("10,01");
+  await page.getByLabel("Kateqoriya").selectOption("cleaning");
+  await page.getByRole("checkbox", { name: "Bölüşdür" }).check();
+  await page.getByLabel(/E2E test home/).fill("5,01");
+  await page.getByLabel(/E2E yeni ev/).fill("4");
+  await page.getByRole("button", { name: "Xərci qeydə al" }).click();
+  await page.getByRole("alert").getByText("Payların cəmi", { exact: false }).waitFor();
+  await page.getByLabel(/E2E yeni ev/).fill("5");
+  const expenseSaved = page.waitForResponse(`${baseUrl}/api/v1/expenses`);
+  await page.getByRole("button", { name: "Xərci qeydə al" }).click();
+  const expenseResponse = await expenseSaved;
+  assert.equal(expenseResponse.status(), 201);
+  const { data: expense } = await expenseResponse.json();
+  assert.equal(expense.approval, "approved");
+  assert.equal(expense.payment_status, "unpaid");
+  assert.deepEqual(Object.fromEntries(expense.allocations.map((item) => [item.property_id, item.amount_minor])), {
+    [propertyId]: 501, [lostProperty.id]: 500,
+  });
+  await page.getByRole("status").getByText("Ödəniş qeydə alınmayıb.", { exact: false }).waitFor();
+  console.log("PASS expense browser E2E: session-required property options, same-owner split, invalid total, approved unpaid server acknowledgement");
+
   console.log("PASS reservation + calendar browser E2E: authenticated context, mobile offline guard, rent/debt/overpayment/refund limit, balance refresh, idempotency/occupancy conflict, DB-backed calendar agenda/month, keyboard/accessibility/axe and 320/360/390/430px viewport targets; synthetic local Supabase");
   await context.close();
 } catch (error) {

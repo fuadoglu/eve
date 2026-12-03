@@ -3,6 +3,7 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { getSupabasePublicConfig } from "../../lib/env/supabase-public.ts";
+import { parseExpensePropertyOption, type ExpensePropertyOption } from "./expense-entry-contract.ts";
 import { ExpenseProposalError } from "./expense-proposal-error.ts";
 
 type Client = {
@@ -11,6 +12,29 @@ type Client = {
 };
 
 export async function createExpenseProposal(input: unknown, key: string): Promise<unknown> {
+  const client = await getActiveClient();
+  return rpc(client, "create_expense_proposal", { p_input: input, p_idempotency_key: key });
+}
+
+export async function listExpensePropertyOptions(): Promise<ExpensePropertyOption[]> {
+  const client = await getActiveClient();
+  const properties: ExpensePropertyOption[] = [];
+  let after: string | null = null;
+  for (let page = 0; page < 100; page += 1) {
+    const rows = await rpc(client, "list_expense_property_options", { p_after_id: after });
+    if (!Array.isArray(rows) || rows.length > 100) throw new ExpenseProposalError("PROVIDER_UNAVAILABLE");
+    for (const row of rows) {
+      const option = parseExpensePropertyOption(row);
+      if (!option || (after !== null && option.id <= after)) throw new ExpenseProposalError("PROVIDER_UNAVAILABLE");
+      properties.push(option);
+      after = option.id;
+    }
+    if (rows.length < 100) return properties;
+  }
+  throw new ExpenseProposalError("PROVIDER_UNAVAILABLE");
+}
+
+async function getActiveClient(): Promise<Client> {
   const { url, publishableKey } = getSupabasePublicConfig();
   const store = await cookies();
   const secure = process.env.NODE_ENV === "production";
@@ -23,10 +47,12 @@ export async function createExpenseProposal(input: unknown, key: string): Promis
   }) as unknown as Client;
   let user;
   try { user = await client.auth.getUser(); } catch { throw new ExpenseProposalError("PROVIDER_UNAVAILABLE"); }
+  if (user.error && user.error.name !== "AuthSessionMissingError" &&
+      ![401, 403].includes(user.error.status ?? 0)) throw new ExpenseProposalError("PROVIDER_UNAVAILABLE");
   if (user.error || !user.data.user) throw new ExpenseProposalError("UNAUTHENTICATED");
   const active = await rpc(client, "is_my_session_active");
   if (active !== true) throw new ExpenseProposalError("UNAUTHENTICATED");
-  return rpc(client, "create_expense_proposal", { p_input: input, p_idempotency_key: key });
+  return client;
 }
 
 async function rpc(client: Client, name: string, args?: Record<string, unknown>): Promise<unknown> {

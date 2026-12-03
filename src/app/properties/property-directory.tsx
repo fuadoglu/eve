@@ -68,6 +68,7 @@ export function PropertyDirectory() {
   if (state.kind !== "ready") return null;
   return <>
     <PropertyCreateForm onCreated={() => setAttempt((value) => value + 1)} />
+    {state.properties.length > 0 && <p><Link href="/properties/expenses" className="today-secondary-action">Yeni xərc</Link></p>}
     {state.properties.length === 0
       ? <EmptyState title="Ev tapılmadı" detail="İcazəniz olan evlər burada görünəcək." />
       : <ul role="list" className={styles.directory} aria-label="İcazəli evlər">
