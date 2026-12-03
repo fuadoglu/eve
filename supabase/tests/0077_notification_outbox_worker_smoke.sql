@@ -45,6 +45,28 @@ begin
     raise exception 'no-recipient or outside-quiet time was unexpectedly delayed';
   end if;
 end $$;
+-- Evaluate the quiet window with a server timezone different from the recipient's.
+set local timezone = 'America/Los_Angeles';
+do $$
+declare
+  v_user constant uuid := 'a1820000-0000-0000-0000-000000000001';
+  v_case record;
+begin
+  for v_case in
+    select * from (values
+      ('2026-11-18 17:59:59+00'::timestamptz, '2026-11-18 17:59:59+00'::timestamptz),
+      ('2026-11-18 18:00:00+00', '2026-11-19 04:00:00+00'),
+      ('2026-11-19 03:59:59+00', '2026-11-19 04:00:00+00'),
+      ('2026-11-19 04:00:00+00', '2026-11-19 04:00:00+00')
+    ) as c(at_time, expected)
+  loop
+    if app_private.outbox_quiet_until(v_user,v_case.at_time) is distinct from v_case.expected then
+      raise exception 'Asia/Baku quiet-hour boundary failed at %',v_case.at_time;
+    end if;
+  end loop;
+end $$;
+reset timezone;
+
 update app_private.notification_preferences set
   quiet_start=((clock_timestamp() at time zone 'Asia/Baku')::time - interval '1 hour')::time,
   quiet_end=((clock_timestamp() at time zone 'Asia/Baku')::time + interval '1 hour')::time
@@ -162,6 +184,72 @@ do $$ begin
            from app_private.outbox where dedupe_key='eve0182:claim') then
     raise exception 'completion did not clear the active lease';
   end if;
+end $$;
+
+-- Delayed worker tick: recover the overdue event, enforce the full retry budget,
+-- and never dispatch the terminal row. Advance only fixture timestamps between ticks.
+insert into app_private.outbox(event_kind,dedupe_key,payload,next_attempt_at,created_at)
+values('test.retry_budget','eve0183:retry-budget','{}'::jsonb,
+  now()-interval '1 year',now()-interval '1 year');
+
+do $$
+declare
+  v_row app_private.outbox%rowtype;
+  v_claim record;
+  v_attempt integer;
+  v_before timestamptz;
+  v_after timestamptz;
+  v_delay interval;
+  v_state text;
+  v_due timestamptz;
+  v_expected text;
+begin
+  select * into strict v_row from app_private.outbox where dedupe_key='eve0183:retry-budget';
+  for v_attempt in 1..8 loop
+    v_due := v_row.next_attempt_at;
+    set local role service_role;
+    select * into strict v_claim from api.claim_due_outbox(1);
+    if v_claim.id is distinct from v_row.id or v_claim.attempts is distinct from v_attempt
+       or v_claim.lease_token is null then
+      raise exception 'unexpected retry budget claim at attempt %',v_attempt;
+    end if;
+
+    v_before := clock_timestamp();
+    v_state := api.retry_outbox(v_claim.id,v_claim.lease_token,'provider.timeout');
+    v_after := clock_timestamp();
+    reset role;
+    v_expected := case when v_attempt=8 then 'failed' else 'pending' end;
+    select * into strict v_row from app_private.outbox where id=v_claim.id;
+    if v_state is distinct from v_expected or v_row.state::text is distinct from v_expected
+       or v_row.lease_token is not null or v_row.locked_until is not null
+       or v_row.last_error_code is distinct from 'provider.timeout' then
+      raise exception 'retry outcome invalid at attempt %',v_attempt;
+    end if;
+
+    if v_attempt=8 then
+      if v_row.next_attempt_at is distinct from v_due then
+        raise exception 'terminal failure unexpectedly rescheduled';
+      end if;
+    else
+      v_delay := make_interval(mins => (array[1,2,4,8,16,32,64])[v_attempt]);
+      if v_row.next_attempt_at not between v_before+v_delay and v_after+v_delay then
+        raise exception 'retry delay invalid at attempt %',v_attempt;
+      end if;
+      set local role service_role;
+      if exists (select 1 from api.claim_due_outbox(1)) then
+        raise exception 'worker dispatched before retry was due at attempt %',v_attempt;
+      end if;
+      reset role;
+      update app_private.outbox set next_attempt_at=clock_timestamp()-interval '1 second'
+        where id=v_row.id returning * into strict v_row;
+    end if;
+  end loop;
+
+  set local role service_role;
+  if exists (select 1 from api.claim_due_outbox(1)) then
+    raise exception 'terminal failure was dispatched again';
+  end if;
+  reset role;
 end $$;
 
 rollback;

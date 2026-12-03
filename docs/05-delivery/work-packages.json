@@ -1765,7 +1765,7 @@
       "parent_issue": 26,
       "milestone": "M3",
       "title": "Retry/timezone/gecikmə sınağı",
-      "status": "backlog",
+      "status": "in_progress",
       "depends_on": [
         "EVE-018.2"
       ],

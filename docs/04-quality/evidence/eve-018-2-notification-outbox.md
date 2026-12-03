@@ -25,3 +25,20 @@ The producer event queue is not a notification inbox. It does not implement reci
 ## Boundaries
 
 This local SQL result used a minimal synthetic PostgreSQL 16 harness with the core schema and access-policy migrations, not the full application migration chain. Full-chain migration order after migration 039 and a fresh Supabase stack passed in the two CI runs above. No hosted Eve database, staging scheduler, SMTP, push provider, or production resource was changed or tested. This component result does not prove hosted scheduling, notification fan-out, email/Web Push delivery, or full AT16/AT36.
+
+## EVE-018.3 retry and timezone regression
+
+The extended `0077` smoke checks the inclusive quiet start and exclusive quiet end on
+both sides of Asia/Baku midnight with a different database session timezone. It presents
+an overdue row to the worker, checks the 1, 2, 4, 8, 16, 32, and 64 minute retry schedule
+and verifies that the eighth failure clears the lease and keeps the row out of subsequent
+claims. The test advances fixture timestamps between claims to simulate delayed ticks.
+
+The extended smoke passed on isolated PostgreSQL 16 with the CI Auth stub and
+migrations 001, 002, and 040. The local harness translates PostgreSQL 17 role membership
+grant options for PostgreSQL 16. The repository migrations are unchanged. Both existing CI
+SQL jobs run `0077` against the repository migration chain.
+
+EVE-018.3 remains in progress. Scheduler invocation and catch-up on hosted Supabase,
+recipient/channel dedupe and delivery, and the user-visible fallback in Today still need
+integration evidence for full AT16/AT36.
