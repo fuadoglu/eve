@@ -11,7 +11,8 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function CalendarPage() {
+export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ property_id?: string | string[] }> }) {
+  const requestedProperty = (await searchParams).property_id;
   let properties: Awaited<ReturnType<typeof listReservableProperties>> = [];
   let calendarProperties: Awaited<ReturnType<typeof listCalendarPropertyOptions>> = [];
   let loadFailed = false;
@@ -32,9 +33,10 @@ export default async function CalendarPage() {
     console.error("calendar_property_options_load_failed", diagnostic);
     calendarLoadFailed = true;
   }
+  const initialProperty = calendarProperties.find(({ id }) => id === requestedProperty)?.id;
   return <MobileShell>
     <div className="page-heading"><p className="eyebrow">TARİXLƏR</p><h1>Təqvim və rezervasiya</h1><p>Rezervasiya serverdə təsdiqləndikdən sonra saxlanmış sayılır. Tarix seçimi təkbaşına rezervasiya yaratmır.</p></div>
-    <CalendarAgenda properties={calendarProperties} loadError={calendarLoadFailed} />
+    <CalendarAgenda key={initialProperty ?? "all"} properties={calendarProperties} loadError={calendarLoadFailed} initialProperty={initialProperty} />
     {loadFailed ? <EmptyState title="Evlər yüklənmədi" detail="Bağlantını yoxlayıb səhifəni yeniləyin." /> :
       properties.length === 0 ? <EmptyState title="Rezervasiya üçün ev tapılmadı" detail="Aktiv sessiyası və rezervasiya icazəsi olan evlər burada görünəcək." /> :
       <section aria-labelledby="calendar-create-title">

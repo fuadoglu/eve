@@ -27,6 +27,8 @@ Hər əməliyyatda x-requirements tələb ID-lərini, x-capability səlahiyyəti
 
 İdempotency key actor+operation üzrə scope olunur. Eyni actor/key/payload retry əvvəlki nəticəni verir. Eyni key digər actor üçün məlumat açıqlamır. 24 saatlıq replay cache maliyyə/event/order-line unikal tətbiq invariantını əvəz etmir; həmin invariant daimi qalır. Create üçün client owner_id/actor_id qəbul edilmir. Server bunları sessiya və səlahiyyətli property-dən çıxarır.
 
+`POST /properties` adı və ərazini trim edir və buraxılmış `property_type` üçün `apartment` götürür. Aktiv sessiyaya aid aktor və açar təkrarlandıqda eyni evin cari DTO-su qaytarılır. İlk evin `trial_ends_at` dəyəri serverdə saxlanılan sınaq müddətindən gəlir. Digər hallarda dəyər `null` ola bilər. İlk sınaq qaydası açarın 24 saatlıq müddətindən asılı deyil.
+
 ### Versiya istisnası
 
 Yeni guide locale ilk dəfə yazılanda expected_version=0 qəbul edilir; yalnız locale mövcud deyilsə. Mövcud locale üçün faktiki >=1 versiya tələb olunur. Digər update-lərdə 0 istifadə edilmir. Create endpoint-ləri olmayan resource version-u tələb etmir.
