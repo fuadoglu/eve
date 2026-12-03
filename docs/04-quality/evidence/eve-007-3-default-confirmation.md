@@ -1,6 +1,6 @@
 # EVE-007.3 — Supabase PKCE callback compatibility
 
-Date: 2026-12-04 (Asia/Baku). Status: **partial implementation; EVE-007.3 remains in progress**. Branch: `fix/EVE-007-3-confirm-code`, based on the latest locally fetched `origin/main` (`9138c8a`).
+Date: 2026-12-04 (Asia/Baku). Status: **partial implementation merged; EVE-007.3 remains in progress**. Implementation PR [#156](https://github.com/fuadoglu/eve/pull/156) squash-merged as `22556ce7b8790bd1bfea28de881a3f2a1bcb0a51`.
 
 ## Change
 
@@ -26,7 +26,11 @@ Node/pnpm checks ran with repository-pinned Node.js 24.22.2 and pnpm 12.18.0. Th
 | `python3 scripts/verify-storage-config.py` | PASS, 8 private buckets and schema/config alignment |
 | `node scripts/test-prototype.mjs` | PASS, 71 assertions; VM/fake-DOM only |
 | Built-app HTTP callback smoke | PASS, code and expired-error callbacks returned 200 with no-store/no-referrer, expected landing state, explicit submit, query scrub and fixed destination |
+| PR-head CI [#47224822311](https://github.com/fuadoglu/eve/actions/runs/47224822311) | PASS: `docs`, PostgreSQL 17 `sql_schema`, fresh synthetic `supabase_local` |
+| Merged-main CI [#47225344296](https://github.com/fuadoglu/eve/actions/runs/47225344296) | PASS: `docs`, PostgreSQL 17 `sql_schema`, fresh synthetic `supabase_local` |
 | `git diff --check` | PASS |
+
+Independent read-only reviewer rechecked the final implementation for PKCE retry behavior and scanner wording; no local blocker remained. The review did not run tests.
 
 The machine running this check has Node 24.5.0 by default, below the repo engine floor. Checks above used the exact pinned Node binary. The Python documentation environment is local/ignored and is not part of the patch.
 
