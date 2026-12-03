@@ -144,12 +144,12 @@ function ExpenseForm({ properties }: { properties: ExpensePropertyOption[] }) {
   return <form className={styles.form} onSubmit={submit} aria-busy={busy}>
     <fieldset disabled={busy}>
       <legend>Xərc məlumatı</legend>
-      <label>Ev<select required value={propertyId} onChange={(event) => {
+      <div className={styles.field}><label htmlFor="expense-property">Ev</label><select id="expense-property" required value={propertyId} onChange={(event) => {
         setPropertyId(event.target.value); setSplit(false); setShares({});
       }}>
         <option value="">Ev seçin</option>
         {properties.map((option) => <option key={option.id} value={option.id}>{option.name} · {option.area}</option>)}
-      </select></label>
+      </select></div>
       <label>Məbləğ (AZN)<input required inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} /></label>
       <label>Kateqoriya<select value={category} onChange={(event) => setCategory(event.target.value as ExpenseProposalInput["category"])}>
         {Object.entries(categories).map(([value, label]) => <option key={value} value={value}>{label}</option>)}

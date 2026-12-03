@@ -407,8 +407,12 @@ try {
   assert.equal(guestExpenseOptions.headers.get("cache-control"), "private, no-store");
 
   await page.goto(`${baseUrl}/properties`);
+  const eligibleExpenses = page.waitForResponse(`${baseUrl}/properties/expenses/options`);
   await page.getByRole("link", { name: "Yeni xərc" }).click();
-  await page.getByLabel("Ev", { exact: true }).selectOption(propertyId);
+  const eligibleResponse = await eligibleExpenses;
+  assert.equal(eligibleResponse.status(), 200, "expense form could not load property options");
+  assert.deepEqual(new Set((await eligibleResponse.json()).properties.map(({ id }) => id)), new Set([propertyId, lostProperty.id]));
+  await page.getByRole("combobox", { name: "Ev", exact: true }).selectOption(propertyId);
   await page.getByLabel("Məbləğ (AZN)", { exact: true }).fill("10,01");
   await page.getByLabel("Kateqoriya").selectOption("cleaning");
   await page.getByRole("checkbox", { name: "Bölüşdür" }).check();
