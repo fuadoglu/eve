@@ -111,6 +111,23 @@ try {
       get: () => window.__eveTestOnline !== false,
     });
   });
+  const guestDirectory = await fetch(`${baseUrl}/properties/directory`);
+  assert.equal(guestDirectory.status, 401);
+  assert.equal(guestDirectory.headers.get("cache-control"), "private, no-store");
+  assert.deepEqual(await guestDirectory.json(), { error: "UNAUTHENTICATED" });
+
+  const directoryLoad = page.waitForResponse(`${baseUrl}/properties/directory`);
+  await page.goto(`${baseUrl}/properties`);
+  const directoryResponse = await directoryLoad;
+  assert.equal(directoryResponse.status(), 200);
+  assert.equal(directoryResponse.headers()["cache-control"], "private, no-store");
+  const directoryBody = await directoryResponse.json();
+  assert.deepEqual(directoryBody.properties.map(({ id }) => id), [propertyId]);
+  assert.deepEqual(Object.keys(directoryBody.properties[0]).sort(), ["area", "id", "name", "owner_display_name"]);
+  const directory = page.getByRole("list", { name: "İcazəli evlər" });
+  await directory.getByRole("heading", { name: "E2E test home" }).waitFor();
+  await directory.getByText("Bakı", { exact: true }).waitFor();
+
   let navigationCookieHeader = "";
   page.on("request", (request) => {
     if (request.url() === `${baseUrl}/calendar`) {
