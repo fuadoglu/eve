@@ -17,6 +17,7 @@ import { renderConfirmationLanding } from "../../../src/app/auth/confirm/confirm
 const provider: AuthProvider = {
   async requestEmailLink() {},
   async confirmEmailLink() {},
+  async confirmEmailCode() {},
 };
 
 function jsonRequest(path: string, body: unknown): Request {
@@ -47,6 +48,13 @@ test("confirmation input only accepts an email token and the fixed redirect", ()
   assert.equal(parseConfirmEmailInput({ token_hash: "short", verification_type: "email" }), null);
   assert.equal(parseConfirmEmailInput({ token_hash: "a".repeat(32), verification_type: "recovery" }), null);
   assert.equal(parseConfirmEmailInput({ token_hash: "a".repeat(32), verification_type: "email", redirect_path: "//attacker" }), null);
+  assert.deepEqual(parseConfirmEmailInput({ code: "pkce-auth-code-1234567890" }), {
+    code: "pkce-auth-code-1234567890",
+    redirect_path: "/today",
+  });
+  assert.equal(parseConfirmEmailInput({ code: "short" }), null);
+  assert.equal(parseConfirmEmailInput({ code: "pkce-auth-code-1234567890", token_hash: "a".repeat(32), verification_type: "email" }), null);
+  assert.equal(parseConfirmEmailInput({ code: "pkce-auth-code-1234567890", redirect_path: "//attacker" }), null);
 });
 
 test("request endpoint returns a neutral 202 without echoing email or claiming delivery", async () => {
@@ -55,6 +63,7 @@ test("request endpoint returns a neutral 202 without echoing email or claiming d
   const fakeProvider: AuthProvider = {
     async requestEmailLink(email, redirectUrl) { receivedEmail = email; receivedRedirect = redirectUrl; },
     async confirmEmailLink() {},
+    async confirmEmailCode() {},
   };
   const response = await handleEmailLinkRequest(
     jsonRequest("/auth/email-link", { email: " owner@example.az ", redirect_path: "/today" }),
@@ -86,6 +95,7 @@ test("provider throttling returns 429 with Retry-After and no provider details",
   const fakeProvider: AuthProvider = {
     async requestEmailLink() { throw new AuthRateLimitError(60); },
     async confirmEmailLink() {},
+    async confirmEmailCode() {},
   };
   const response = await handleEmailLinkRequest(
     jsonRequest("/auth/email-link", { email: "owner@example.az" }),
@@ -101,6 +111,7 @@ test("provider transport failure is generic and does not expose its message", as
   const fakeProvider: AuthProvider = {
     async requestEmailLink() { throw new AuthProviderUnavailableError(); },
     async confirmEmailLink() {},
+    async confirmEmailCode() {},
   };
   const response = await handleEmailLinkRequest(
     jsonRequest("/auth/email-link", { email: "owner@example.az" }),
@@ -116,6 +127,7 @@ test("confirm verifies only on explicit POST and returns the fixed session resul
   const fakeProvider: AuthProvider = {
     async requestEmailLink() {},
     async confirmEmailLink(tokenHash) { confirmedToken = tokenHash; },
+    async confirmEmailCode() {},
   };
   const tokenHash = "synthetic-token-hash-1234567890";
   const response = await handleEmailLinkConfirmation(
@@ -133,6 +145,7 @@ test("expired and replayed token failures use one neutral 410 response", async (
   const fakeProvider: AuthProvider = {
     async requestEmailLink() {},
     async confirmEmailLink() { throw new AuthLinkRejectedError(); },
+    async confirmEmailCode() {},
   };
   const response = await handleEmailLinkConfirmation(
     jsonRequest("/auth/confirm", { token_hash: "synthetic-token-hash-1234567890", verification_type: "email" }),
@@ -144,8 +157,55 @@ test("expired and replayed token failures use one neutral 410 response", async (
   assert.doesNotMatch(responseText, /synthetic-token-hash/);
 });
 
-test("confirmation landing GET is no-store and does not auto-submit or expose token markup", async () => {
-  const response = renderConfirmationLanding(`x"><script>alert(1)</script>`);
+test("PKCE auth code confirms only after explicit POST and returns the fixed redirect", async () => {
+  let confirmedCode = "";
+  const fakeProvider: AuthProvider = {
+    async requestEmailLink() {},
+    async confirmEmailLink() {},
+    async confirmEmailCode(code) { confirmedCode = code; },
+  };
+  const code = "synthetic-pkce-auth-code-1234567890";
+  const response = await handleEmailLinkConfirmation(
+    jsonRequest("/auth/confirm", { code }),
+    fakeProvider,
+  );
+  const responseText = await response.clone().text();
+  assert.equal(response.status, 200);
+  assert.equal(confirmedCode, code);
+  assert.deepEqual((await response.json()).data, { authenticated: true, redirect_path: "/today" });
+  assert.doesNotMatch(responseText, /synthetic-pkce-auth-code/);
+});
+
+test("invalid or replayed PKCE code returns the neutral expired-link response", async () => {
+  const fakeProvider: AuthProvider = {
+    async requestEmailLink() {},
+    async confirmEmailLink() {},
+    async confirmEmailCode() { throw new AuthLinkRejectedError(); },
+  };
+  const code = "synthetic-pkce-auth-code-1234567890";
+  const response = await handleEmailLinkConfirmation(jsonRequest("/auth/confirm", { code }), fakeProvider);
+  const responseText = await response.clone().text();
+  assert.equal(response.status, 410);
+  assert.equal((await response.json()).error.code, "LINK_EXPIRED");
+  assert.doesNotMatch(responseText, /synthetic-pkce-auth-code/);
+});
+
+test("PKCE rate limits preserve retry timing without returning the code", async () => {
+  const fakeProvider: AuthProvider = {
+    async requestEmailLink() {},
+    async confirmEmailLink() {},
+    async confirmEmailCode() { throw new AuthRateLimitError(30); },
+  };
+  const code = "synthetic-pkce-auth-code-1234567890";
+  const response = await handleEmailLinkConfirmation(jsonRequest("/auth/confirm", { code }), fakeProvider);
+  const responseText = await response.clone().text();
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get("retry-after"), "30");
+  assert.doesNotMatch(responseText, /synthetic-pkce-auth-code/);
+});
+
+test("confirmation landing GET is no-store, keeps both callback modes behind explicit click, and escapes credentials", async () => {
+  const response = renderConfirmationLanding({ kind: "code", value: `x"><script>alert(1)</script>` });
   const html = await response.text();
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "private, no-store");
@@ -154,6 +214,10 @@ test("confirmation landing GET is no-store and does not auto-submit or expose to
   assert.match(response.headers.get("content-security-policy") ?? "", /default-src 'none'/);
   assert.match(html, /addEventListener\("submit"/);
   assert.match(html, /history\.replaceState/);
+  assert.match(html, /credentialKind === "token_hash"/);
+  assert.match(html, /response\.status === 429/);
+  assert.match(html, /Retry-After/);
+  assert.match(html, /window\.setTimeout/);
   assert.doesNotMatch(html, /value="x"><script>alert/);
   assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
 });

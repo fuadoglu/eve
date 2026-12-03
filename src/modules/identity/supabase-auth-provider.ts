@@ -50,6 +50,21 @@ export async function createSupabaseAuthProvider(): Promise<AuthProvider> {
       }
       throw new AuthLinkRejectedError();
     },
+    async confirmEmailCode(code) {
+      let error;
+      try {
+        ({ error } = await supabase.auth.exchangeCodeForSession(code));
+      } catch {
+        throw new AuthProviderUnavailableError();
+      }
+      if (!error) return;
+      const status = error.status ?? 0;
+      if (status === 429) throw new AuthRateLimitError();
+      if (status === 401 || status === 403 || status >= 500 || status === 0) {
+        throw new AuthProviderUnavailableError();
+      }
+      throw new AuthLinkRejectedError();
+    },
   };
 }
 

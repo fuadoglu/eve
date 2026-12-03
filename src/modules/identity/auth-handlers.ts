@@ -69,7 +69,8 @@ export async function handleEmailLinkConfirmation(
     return errorResponse(503, "PROVIDER_UNAVAILABLE", "Giriş xidməti hazırda əlçatan deyil.");
   }
   try {
-    await authProvider.confirmEmailLink(input.token_hash);
+    if ("token_hash" in input) await authProvider.confirmEmailLink(input.token_hash);
+    else await authProvider.confirmEmailCode(input.code);
   } catch (error) {
     if (error instanceof AuthRateLimitError) {
       return errorResponse(429, "RATE_LIMITED", "Bir az gözləyib yenidən cəhd edin.", error.retryAfterSeconds);
