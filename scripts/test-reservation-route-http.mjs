@@ -357,6 +357,36 @@ try {
     assert.ok(metrics.smallestDay >= 44 && metrics.smallestDayHeight >= 44,
       `calendar day target below 44px at ${width}px: ${JSON.stringify(metrics)}`);
   }
+  await page.goto(`${baseUrl}/properties`);
+  await page.getByText("Ev əlavə et", { exact: true }).click();
+  await page.getByLabel("Evin adı").fill("E2E yeni ev");
+  await page.getByLabel("Ərazi").fill("Gəncə");
+  let lostProperty;
+  let creationKey;
+  await page.route("**/api/v1/properties", async (route) => {
+    creationKey = route.request().headers()["idempotency-key"];
+    const response = await route.fetch();
+    if (response.ok()) lostProperty = (await response.json()).data;
+    await route.abort();
+  }, { times: 1 });
+  await page.getByRole("button", { name: "Evi saxla" }).click();
+  await page.getByRole("alert").getByText("Evin saxlanması təsdiqlənmədi.", { exact: false }).waitFor();
+  assert.ok(lostProperty?.id, "first property write did not reach PostgreSQL");
+  assert.equal(await page.getByLabel("Evin adı").inputValue(), "E2E yeni ev");
+  const retryCreate = page.waitForResponse(`${baseUrl}/api/v1/properties`);
+  await page.getByRole("button", { name: "Evi saxla" }).click();
+  const retryCreateResponse = await retryCreate;
+  assert.equal(retryCreateResponse.status(), 201);
+  assert.equal(retryCreateResponse.request().headers()["idempotency-key"], creationKey);
+  assert.equal((await retryCreateResponse.json()).data.id, lostProperty.id);
+  await page.getByText("E2E yeni ev əlavə edildi.", { exact: true }).waitFor();
+  await page.getByRole("list", { name: "İcazəli evlər" }).getByRole("heading", { name: "E2E yeni ev" }).waitFor();
+  await page.getByRole("link", { name: "Evin təqvimini aç" }).click();
+  await page.waitForURL(`**/calendar?property_id=${lostProperty.id}`);
+  await page.getByRole("checkbox", { name: /E2E yeni ev/ }).waitFor();
+  assert.equal(await page.getByRole("checkbox", { name: /E2E yeni ev/ }).isChecked(), true);
+  assert.equal(await page.getByRole("checkbox", { name: /E2E test home/ }).isChecked(), false);
+
   console.log("PASS reservation + calendar browser E2E: authenticated context, mobile offline guard, rent/debt/overpayment/refund limit, balance refresh, idempotency/occupancy conflict, DB-backed calendar agenda/month, keyboard/accessibility/axe and 320/360/390/430px viewport targets; synthetic local Supabase");
   await context.close();
 } catch (error) {

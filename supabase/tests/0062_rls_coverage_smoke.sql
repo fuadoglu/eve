@@ -153,6 +153,7 @@ begin
     ('media_assets','media_assets_upload_quota_read'),
     ('media_bindings','media_bindings_inventory_read'),
     ('idempotency_keys','idempotency_keys_reservation_read'),
+    ('idempotency_keys','idempotency_keys_property_create_read'),
     ('idempotency_keys','idempotency_keys_upload_read'),
     ('idempotency_keys','idempotency_keys_finalize_read'),
     ('tasks','tasks_transition_internal_read'),
@@ -227,7 +228,7 @@ begin
   select count(*) into table_count
   from pg_policy p join pg_class c on c.oid=p.polrelid
   where c.relnamespace='app_private'::regnamespace;
-  if table_count <> 169 then
+  if table_count <> 172 then
     raise exception 'unexpected private table policies: %',table_count;
   end if;
   if (select count(*) from (values
@@ -247,13 +248,15 @@ begin
         ('expenses','expenses_scoped_task_insert','a'),
         ('expense_allocations','expense_allocations_scoped_task_insert','a'),
         ('idempotency_keys','idempotency_keys_scoped_task_insert','a'),
+        ('idempotency_keys','idempotency_keys_property_create_insert','a'),
+        ('idempotency_keys','idempotency_keys_property_create_update','w'),
         ('idempotency_keys','idempotency_keys_scoped_task_update','w')
       ) as expected(table_name,policy_name,command)
       join pg_class c on c.relname=expected.table_name
         and c.relnamespace='app_private'::regnamespace
       join pg_policy p on p.polrelid=c.oid and p.polname=expected.policy_name
         and p.polcmd=expected.command
-        and p.polroles=array['app_executor'::regrole::oid]) <> 5 then
+        and p.polroles=array['app_executor'::regrole::oid]) <> 7 then
     raise exception 'scoped task write policies missing or mis-scoped';
   end if;
   if not exists (select 1 from pg_policy where polrelid='app_private.link_session_rate_limits'::regclass

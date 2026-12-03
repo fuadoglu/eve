@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { EmptyState } from "@/design/mobile-shell";
 import type { CalendarPropertyOption } from "@/modules/reservations/calendar-contract.ts";
+import { PropertyCreateForm } from "./property-create-form";
 import styles from "./property-directory.module.css";
 
 type DirectoryProperty = Pick<CalendarPropertyOption, "id" | "name" | "area" | "owner_display_name">;
@@ -64,15 +65,17 @@ export function PropertyDirectory() {
     </section>;
   }
 
-  if (state.kind === "ready" && state.properties.length > 0) {
-    return <ul role="list" className={styles.directory} aria-label="İcazəli evlər">
-      {state.properties.map((property) => <li key={property.id} className={styles.card}>
-        <h2>{property.name}</h2>
-        <p>{property.area}</p>
-        <p>Sahib: {property.owner_display_name}</p>
-      </li>)}
-    </ul>;
-  }
-
-  return <EmptyState title="Ev tapılmadı" detail="İcazəniz olan evlər burada görünəcək." />;
+  if (state.kind !== "ready") return null;
+  return <>
+    <PropertyCreateForm onCreated={() => setAttempt((value) => value + 1)} />
+    {state.properties.length === 0
+      ? <EmptyState title="Ev tapılmadı" detail="İcazəniz olan evlər burada görünəcək." />
+      : <ul role="list" className={styles.directory} aria-label="İcazəli evlər">
+        {state.properties.map((property) => <li key={property.id} className={styles.card}>
+          <h2>{property.name}</h2>
+          <p>{property.area}</p>
+          <p>Sahib: {property.owner_display_name}</p>
+        </li>)}
+      </ul>}
+  </>;
 }

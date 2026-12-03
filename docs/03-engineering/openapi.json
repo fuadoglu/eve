@@ -9457,6 +9457,11 @@
               "expired"
             ]
           },
+          "trial_ends_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Trialing ev üçün serverdə saxlanılan sınaq müddətinin sonu."
+          },
           "archived_at": {
             "anyOf": [
               {

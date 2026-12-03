@@ -24,17 +24,20 @@ const MAX_SELECTED_PROPERTIES = 100;
 export function CalendarAgenda({
   properties,
   loadError = false,
+  initialProperty,
 }: {
   properties: CalendarPropertyOption[];
   loadError?: boolean;
+  initialProperty?: string;
 }) {
   const initialAnchor = getTodayInBaku();
   const [anchorDate, setAnchorDate] = useState(initialAnchor);
   const [ownerFilter, setOwnerFilter] = useState("all");
   const [selectedPropertyIds, setSelectedPropertyIds] = useState<string[]>(() =>
-    properties.length <= MAX_SELECTED_PROPERTIES ? properties.map((property) => property.id) : [],
+    initialProperty ? [initialProperty]
+      : properties.length <= MAX_SELECTED_PROPERTIES ? properties.map((property) => property.id) : [],
   );
-  const [view, setView] = useState<ViewMode>(properties.length > 1 ? "agenda" : "month");
+  const [view, setView] = useState<ViewMode>(!initialProperty && properties.length > 1 ? "agenda" : "month");
   const [selectedDate, setSelectedDate] = useState(initialAnchor);
   const [retry, setRetry] = useState(0);
   const [state, setState] = useState<LoadState>(loadError
