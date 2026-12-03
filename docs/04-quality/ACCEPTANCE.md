@@ -43,6 +43,8 @@ Status: **full tətbiq qəbulu tamamlanmayıb; qismən lokal/inteqrasiya testlə
 | AT35 | Import preview səhv sətir göstərir; confirm hash/idempotency; inventar şablonundan ilk setup |
 | AT36 | Outbox retry/dedupe, quiet hours, timezone/catch-up, failed push/email “Bu gün”ü gizlətmir |
 
+Auth callback-in `code` parametrini emal etməsi AT03-ün yalnız PKCE callback hissəsinə aiddir; real SMTP, scanner/prefetch, replay, cross-device və rate-limit sınaqları keçməyənədək AT03 açıq qalır.
+
 ## Test qatları
 
 - Unit: monetary math, month anchor, commission, state transition; implementation-ı təkrarlayan mənasız test yox.

@@ -28,7 +28,11 @@ function resolveLocal(node){
   }
   return node;
 }
-const hasPayloadSchema=media=>typeof resolveLocal(media?.schema)?.type==='string';
+const hasPayloadSchema=media=>{
+  const schema=resolveLocal(media?.schema);
+  if(typeof schema?.type==='string')return true;
+  return ['oneOf','anyOf','allOf'].some(key=>schema?.[key]?.some(branch=>hasPayloadSchema({schema:branch})));
+};
 function references(node,doc,where){
   if(!node||typeof node!=='object')return;
   if(typeof node.$ref==='string'){

@@ -624,7 +624,7 @@
       "parent_issue": 15,
       "milestone": "M1",
       "title": "SMTP/scanner/replay mənfi testləri",
-      "status": "backlog",
+      "status": "in_progress",
       "depends_on": [
         "EVE-007.2"
       ],

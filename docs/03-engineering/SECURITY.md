@@ -29,7 +29,7 @@ Manager invite bearer token serverdə yüksək entropiyalı təsadüfi dəyər k
 
 Password sign-in/sign-up və set-password UI/API yoxdur; provider password grant konfiqurasiyası imkan daxilində söndürülür və endpoint negative test olunur. Magic link qısaömürlü/birdəfəlik, sərt redirect allowlist; open redirect yoxdur. İstifadəçi enumeration-a neytral cavab.
 
-Mail scanner/prefetch tokeni istehlak etməsin deyə confirm landing və explicit click axını yoxlanılır. PKCE-nin eyni cihaz/brauzer məhdudiyyəti ayrıca qiymətləndirilir; “hər cihazda işləyir” təsdiqsiz iddia edilmir.
+Token-hash email template-i ilə Eve confirm landing-in `GET` sorğusu tokeni istehlak etmir; verification yalnız açıq istifadəçi `POST`-unda edilir. Supabase-in standart `{{ .ConfirmationURL }}` template-i isə əvvəlcə Auth `/verify` `GET` endpoint-inə gedir və həmin endpoint redirect-dən əvvəl birdəfəlik tokeni istehlak edə bilər. Buna görə default template ilə landing düyməsi scanner/prefetch riskini aradan qaldırmır; `{{ .TokenHash }}` template və provider/scanner acceptance tələb olunur. PKCE `code` exchange başlanğıc brauzerin verifier cookie-sinə bağlıdır; cross-device dəstəyi təsdiqsiz iddia edilmir. [Auth feasibility və qalan gate-lər](AUTH-FEASIBILITY.md).
 
 Session server-side cookie qoruması və providerin dəstəklədiyi refresh mexanizmi ilə qurulur; JS əlçatan token varsa XSS təsiri ayrıca nəzərə alınır, HttpOnly olmayan cookie HttpOnly kimi sənədləşdirilmir. Secure/SameSite, CSRF/origin, rotation və logout test edilir. Long session default-un sonsuz təhlükəsiz olduğu iddia edilmir. Üzvlük revoke növbəti request-də tətbiq edilir; logout-all mövcud access token TTL davranışı ilə sınaqdan keçirilir.
 

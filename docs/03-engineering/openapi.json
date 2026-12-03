@@ -9095,29 +9095,45 @@
         ]
       },
       "ConfirmInput": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "token_hash": {
-            "type": "string",
-            "maxLength": 512,
-            "minLength": 16
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "token_hash": {
+                "type": "string",
+                "maxLength": 512,
+                "minLength": 16
+              },
+              "verification_type": {
+                "type": "string",
+                "const": "email"
+              },
+              "redirect_path": {
+                "type": "string",
+                "enum": ["/today"],
+                "default": "/today"
+              }
+            },
+            "required": ["token_hash", "verification_type"]
           },
-          "verification_type": {
-            "type": "string",
-            "const": "email"
-          },
-          "redirect_path": {
-            "type": "string",
-            "enum": [
-              "/today"
-            ],
-            "default": "/today"
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "maxLength": 2048,
+                "minLength": 16
+              },
+              "redirect_path": {
+                "type": "string",
+                "enum": ["/today"],
+                "default": "/today"
+              }
+            },
+            "required": ["code"]
           }
-        },
-        "required": [
-          "token_hash",
-          "verification_type"
         ]
       },
       "SessionResult": {

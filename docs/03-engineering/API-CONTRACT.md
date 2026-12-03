@@ -104,7 +104,7 @@ Draft guide blokları media_id saxlayır; public/scoped oxuma cavabları Rendere
 | Metod və yol | operationId | Capability / abunə | Request → data schema |
 |---|---|---|---|
 | POST /auth/email-link | requestEmailLink | anonymous.email_link / exempt | EmailLinkInput → EmailLinkResult |
-| POST /auth/confirm | confirmEmailLink | anonymous.email_confirm / exempt | ConfirmInput → SessionResult |
+| POST /auth/confirm | confirmEmailLink | anonymous.email_confirm / exempt | ConfirmInput (`token_hash` email OTP or same-browser PKCE `code`) → SessionResult |
 | POST /auth/logout | logoutCurrentSession | session.manage / exempt | EmptyInput → Ack |
 | POST /auth/logout-all | logoutAllSessions | session.manage / exempt | EmptyInput → Ack |
 | GET /me | getProfile | profile.read / exempt | — → Profile |

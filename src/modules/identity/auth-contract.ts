@@ -1,5 +1,6 @@
 export const EMAIL_LINK_TTL_SECONDS = 900;
 export const EMAIL_LINK_RESEND_SECONDS = 60;
+export const EMAIL_CONFIRM_RETRY_MAX_SECONDS = 240;
 export const EMAIL_LINK_REDIRECT_PATH = "/today" as const;
 
 export type EmailLinkInput = {
@@ -7,15 +8,23 @@ export type EmailLinkInput = {
   redirect_path: typeof EMAIL_LINK_REDIRECT_PATH;
 };
 
-export type ConfirmEmailInput = {
+export type ConfirmEmailTokenInput = {
   token_hash: string;
   verification_type: "email";
   redirect_path: typeof EMAIL_LINK_REDIRECT_PATH;
 };
 
+export type ConfirmEmailCodeInput = {
+  code: string;
+  redirect_path: typeof EMAIL_LINK_REDIRECT_PATH;
+};
+
+export type ConfirmEmailInput = ConfirmEmailTokenInput | ConfirmEmailCodeInput;
+
 export type AuthProvider = {
   requestEmailLink(email: string, redirectUrl: string): Promise<void>;
   confirmEmailLink(tokenHash: string): Promise<void>;
+  confirmEmailCode(code: string): Promise<void>;
 };
 
 export function parseEmailLinkInput(value: unknown): EmailLinkInput | null {
@@ -28,20 +37,28 @@ export function parseEmailLinkInput(value: unknown): EmailLinkInput | null {
 }
 
 export function parseConfirmEmailInput(value: unknown): ConfirmEmailInput | null {
-  if (!isRecord(value) || !onlyKeys(value, ["token_hash", "verification_type", "redirect_path"])) return null;
-  if (
-    typeof value.token_hash !== "string"
-    || value.token_hash.length < 16
-    || value.token_hash.length > 512
-    || /\s/u.test(value.token_hash)
-    || value.verification_type !== "email"
-    || (value.redirect_path !== undefined && value.redirect_path !== EMAIL_LINK_REDIRECT_PATH)
-  ) return null;
-  return {
-    token_hash: value.token_hash,
-    verification_type: "email",
-    redirect_path: EMAIL_LINK_REDIRECT_PATH,
-  };
+  if (!isRecord(value)) return null;
+  if (value.redirect_path !== undefined && value.redirect_path !== EMAIL_LINK_REDIRECT_PATH) return null;
+
+  if (typeof value.token_hash === "string") {
+    if (!onlyKeys(value, ["token_hash", "verification_type", "redirect_path"])
+      || value.token_hash.length < 16
+      || value.token_hash.length > 512
+      || /\s/u.test(value.token_hash)
+      || value.verification_type !== "email") return null;
+    return {
+      token_hash: value.token_hash,
+      verification_type: "email",
+      redirect_path: EMAIL_LINK_REDIRECT_PATH,
+    };
+  }
+
+  if (!onlyKeys(value, ["code", "redirect_path"])
+    || typeof value.code !== "string"
+    || value.code.length < 16
+    || value.code.length > 2048
+    || /\s/u.test(value.code)) return null;
+  return { code: value.code, redirect_path: EMAIL_LINK_REDIRECT_PATH };
 }
 
 export function escapeHtmlAttribute(value: string): string {
