@@ -9,7 +9,7 @@ import { MEDIA_BUCKETS, publicPhotoObjectKey } from "../media/media-storage-cont
 import { MediaAccessNotFoundError, MediaAccessUnavailableError } from "../media/supabase-media-access.ts";
 import { isGuideUuid, isGuideYoutubeUrl, type GuideLocale } from "./guide-contract.ts";
 
-const SLUG = /^[A-Za-z0-9_-]{16,100}$/;
+const SLUG = /^[A-Za-z0-9_-]{16,80}$/;
 const GUIDE_CLASSIFICATIONS = new Set(["general_public", "safety_public"]);
 const GUIDE_MEDIA_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "video/mp4"]);
 const GUIDE_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);

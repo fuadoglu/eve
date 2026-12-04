@@ -371,6 +371,7 @@ jobs:
           docker exec -i '${{ job.services.postgres.id }}' psql -U postgres -d eve_schema_test -v ON_ERROR_STOP=1 < supabase/migrations/20261204005300_eve_public_page_visibility.sql
           docker exec -i '${{ job.services.postgres.id }}' psql -U postgres -d eve_schema_test -v ON_ERROR_STOP=1 < supabase/migrations/20261204005400_eve_guide_publication.sql
           docker exec -i '${{ job.services.postgres.id }}' psql -U postgres -d eve_schema_test -v ON_ERROR_STOP=1 < supabase/migrations/20261204005500_eve_property_finance_summary.sql
+          docker exec -i '${{ job.services.postgres.id }}' psql -U postgres -d eve_schema_test -v ON_ERROR_STOP=1 < supabase/migrations/20261204005800_eve_scoped_guest_checkout_window.sql
       - name: Public photo derivative finalize and grant smoke
         run: docker exec -i '${{ job.services.postgres.id }}' psql -U postgres -d eve_schema_test -v ON_ERROR_STOP=1 < supabase/tests/0223_public_photo_finalize_smoke.sql
       - name: Media orphan cleanup lease and retention scope smoke
@@ -381,6 +382,8 @@ jobs:
         run: docker exec -i '${{ job.services.postgres.id }}' psql -U postgres -d eve_schema_test -v ON_ERROR_STOP=1 < supabase/tests/0231_guide_locale_draft_smoke.sql
       - name: Guide publication, safety and scoped guest SQL smoke
         run: docker exec -i '${{ job.services.postgres.id }}' psql -U postgres -d eve_schema_test -v ON_ERROR_STOP=1 < supabase/tests/0232_guide_publication_smoke.sql
+      - name: Guest guide checkout window smoke
+        run: docker exec -i '${{ job.services.postgres.id }}' psql -U postgres -d eve_schema_test -v ON_ERROR_STOP=1 < supabase/tests/0232_guest_checkout_window_smoke.sql
       - name: Public settings, publication and neutral revocation smoke
         run: docker exec -i '${{ job.services.postgres.id }}' psql -U postgres -d eve_schema_test -v ON_ERROR_STOP=1 < supabase/tests/0242_public_page_visibility_smoke.sql
       - name: Task link revoke, scoped expense, and replay smoke
@@ -506,6 +509,8 @@ jobs:
             < supabase/tests/0231_guide_locale_draft_smoke.sql
           docker exec -i supabase_db_eve psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 \
             < supabase/tests/0232_guide_publication_smoke.sql
+          docker exec -i supabase_db_eve psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 \
+            < supabase/tests/0232_guest_checkout_window_smoke.sql
           docker exec -i supabase_db_eve psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 \
             < supabase/tests/0242_public_page_visibility_smoke.sql
           docker exec -i supabase_db_eve psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 \

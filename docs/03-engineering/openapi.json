@@ -9189,6 +9189,148 @@
         "x-safe-read": true,
         "security": []
       }
+    },
+    "/s/media/{id}/content": {
+      "get": {
+        "operationId": "readScopedSessionMediaContent",
+        "summary": "İmzalı scope sessiyası ilə private media",
+        "description": "Eve-nin imzaladığı sessiya cookie-si və qısa media imzası ilə eyni origin proxy. URL xam keçid tokenini daşımır.",
+        "tags": [
+          "s"
+        ],
+        "x-requirements": [
+          "R07",
+          "R09",
+          "R10",
+          "R13"
+        ],
+        "x-capability": "link.media.read",
+        "x-entitlement": "existing_link_window",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "exp",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "sig",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 43,
+              "maxLength": 43,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Yoxlanmış private media bytes; Content-Type DB-də saxlanmış validated MIME-dır",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/webm": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error410"
+          }
+        },
+        "security": [
+          {
+            "ScopedLink": []
+          }
+        ],
+        "x-authorization-invariant": "eve_scope cookie-si resource-a və path token hash-inə uyğun olmalıdır; GET browser landing-dən sonra explicit exchange ilə alınır. Anonymous fallback yoxdur.",
+        "x-safe-read": true,
+        "x-cache-policy": "no-store; Referrer-Policy: no-referrer",
+        "x-placement-boundary": "Reservation-linked keçiddə link placement_id cari current_placement_id ilə uyğun, state icazəli olmalıdır. Move/cancel/no_show dərhal revoke edir; hər API/media fetch yenidən yoxlayır."
+      }
     }
   },
   "components": {

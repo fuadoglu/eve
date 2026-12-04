@@ -240,6 +240,7 @@ Panel AZ/RU/EN locale üzrə ən son qaralamanı və ya mövcud dərc edilmiş v
 | GET /s/{token}/media/{id}/access | getScopedMediaAccess | link.media.read / existing_link_window | — → MediaAccess |
 | GET /media/{id}/content | readAuthenticatedMediaContent | media.read / read_only | — → validated private bytes |
 | GET /s/{token}/media/{id}/content | readScopedMediaContent | link.media.read / existing_link_window | — → scoped validated private bytes |
+| GET /s/media/{id}/content | readScopedSessionMediaContent | link.media.read / existing_link_window | — → scoped validated private bytes |
 | POST /link-session | exchangeScopedLink | anonymous.link_exchange / existing_link_window | LinkSessionInput → LinkSessionResult |
 | GET /public/guide-indexes/{slug} | readPublicGuideIndex | public.guide.read / published_safety_or_active | — → PublicGuideIndex |
 

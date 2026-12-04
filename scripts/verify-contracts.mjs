@@ -59,7 +59,7 @@ const scopedOperations=new Map([
   ['saveScopedInspection','link.inspection.write'],['completeScopedInspection','link.inspection.complete'],
   ['createScopedUpload','link.media.write'],['finalizeScopedUpload','link.media.write'],
   ['readGuestGuide','link.guest_guide.read'],['getScopedMediaAccess','link.media.read'],
-  ['readScopedMediaContent','link.media.read']
+  ['readScopedMediaContent','link.media.read'],['readScopedSessionMediaContent','link.media.read']
 ]);
 const expectedSecurity={session:[{SessionCookie:[]}],scoped:[{ScopedLink:[]}],public:[]};
 assert(JSON.stringify(api.security)===JSON.stringify(expectedSecurity.session),'OpenAPI: global SessionCookie security required');

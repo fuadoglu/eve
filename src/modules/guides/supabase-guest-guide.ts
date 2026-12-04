@@ -5,7 +5,7 @@ import { getAppBaseUrl, getSupabasePublicConfig } from "@/lib/env/supabase-publi
 import { getSupabaseSecretKey } from "@/lib/env/supabase-server";
 import { createMediaProxyUrl } from "@/modules/media/media-proxy-contract";
 import { getMediaSigningSecret } from "@/modules/media/supabase-media-access";
-import { getScopedLinkRequestHash } from "@/modules/operations/task-link-http";
+import { readScopedLinkSession } from "@/modules/media/scoped-link-session";
 import { isGuideLocale } from "./guide-contract";
 import { parseGuestGuide, type RenderedGuestBlock } from "./guest-guide-contract";
 
@@ -16,11 +16,13 @@ const privateHeaders = {
 };
 
 export async function readGuestGuide(request: Request, token: string): Promise<Response> {
-  const tokenHash = getScopedLinkRequestHash(request, token);
-  if (!tokenHash) return failure(404);
-  const locale = new URL(request.url).searchParams.get("locale");
-  if (locale !== null && !isGuideLocale(locale)) return failure(422);
   try {
+    const signingSecret = getMediaSigningSecret();
+    const tokenHash = readScopedLinkSession(request, signingSecret, token);
+    if (!tokenHash) return failure(404);
+    const query = new URL(request.url).searchParams;
+    const locale = query.get("locale");
+    if (query.size > 1 || (query.size === 1 && !isGuideLocale(locale))) return failure(422);
     const { url } = getSupabasePublicConfig();
     const client = createClient(url, getSupabaseSecretKey(), {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
@@ -45,7 +47,7 @@ export async function readGuestGuide(request: Request, token: string): Promise<R
         let grant = grants.get(media_id);
         if (!grant) {
           grant = createMediaProxyUrl({
-            baseUrl: getAppBaseUrl().url, mediaId: media_id, signingSecret: getMediaSigningSecret(), token,
+            baseUrl: getAppBaseUrl().url, mediaId: media_id, signingSecret, scopeHash: tokenHash,
             linkExpiresAt: guest.expires_at,
           });
           grants.set(media_id, grant);
