@@ -4,6 +4,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { getSupabasePublicConfig } from "../../lib/env/supabase-public.ts";
 import { parseExpensePropertyOption, type ExpensePropertyOption } from "./expense-entry-contract.ts";
+import type { ExpenseListQuery } from "./expense-list-contract.ts";
 import { ExpenseProposalError } from "./expense-proposal-error.ts";
 
 type Client = {
@@ -14,6 +15,14 @@ type Client = {
 export async function createExpenseProposal(input: unknown, key: string): Promise<unknown> {
   const client = await getActiveClient();
   return rpc(client, "create_expense_proposal", { p_input: input, p_idempotency_key: key });
+}
+
+export async function listExpenses(query: ExpenseListQuery): Promise<unknown> {
+  const client = await getActiveClient();
+  return rpc(client, "list_expenses", {
+    p_property_id: query.propertyId, p_before_date: query.beforeDate,
+    p_before_id: query.beforeId, p_limit: query.limit,
+  });
 }
 
 export async function listExpensePropertyOptions(): Promise<ExpensePropertyOption[]> {

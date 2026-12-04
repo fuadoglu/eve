@@ -18,6 +18,7 @@ begin
       'api.list_visible_property_summaries(uuid,integer)'::regprocedure,
       'api.list_calendar_property_options(uuid,integer)'::regprocedure,
       'api.list_expense_property_options(uuid)'::regprocedure,
+      'api.list_expenses(uuid,date,uuid,integer)'::regprocedure,
       'api.list_current_reservation_summaries(uuid,text,uuid,integer)'::regprocedure,
       'api.list_current_manual_blocks(uuid,date,date,uuid,integer)'::regprocedure,
       'api.list_property_contact_summaries(uuid,uuid,integer)'::regprocedure,
@@ -169,7 +170,7 @@ begin
   select count(*) into mismatch_count
   from pg_proc p
   where p.pronamespace='api'::regnamespace;
-  if mismatch_count <> 48 then
+  if mismatch_count <> 49 then
     raise exception 'api RPC inventory changed: %', mismatch_count;
   end if;
 

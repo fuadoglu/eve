@@ -4,14 +4,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { parseAznMinor, formatAznMinor } from "../reservations/reservation-contract.ts";
 import { bakuToday } from "./rent-money-view-model.ts";
-import { parseExpensePropertyOption, type ExpensePropertyOption } from "./expense-entry-contract.ts";
+import { expenseCategoryLabels, parseExpensePropertyOption, type ExpensePropertyOption } from "./expense-entry-contract.ts";
 import { parseExpenseProposal, parseExpenseProposalInput, type ExpenseProposalInput } from "./expense-proposal-contract.ts";
 import styles from "./expense-entry.module.css";
-
-const categories: Record<ExpenseProposalInput["category"], string> = {
-  utilities: "Kommunal", building_service: "Bina xidməti", cleaning: "Təmizlik",
-  repair: "Təmir", purchase: "Alış", consumables: "Sərf materialı", other: "Digər",
-};
 
 type OptionsState =
   | { kind: "loading" | "login" | "error" }
@@ -152,7 +147,7 @@ function ExpenseForm({ properties }: { properties: ExpensePropertyOption[] }) {
       </select></div>
       <label>Məbləğ (AZN)<input required inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} /></label>
       <label>Kateqoriya<select value={category} onChange={(event) => setCategory(event.target.value as ExpenseProposalInput["category"])}>
-        {Object.entries(categories).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        {Object.entries(expenseCategoryLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></label>
       <label>Xərc tarixi<input required type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
       {peers.length > 1 && <label className={styles.toggle}>

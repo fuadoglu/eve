@@ -54,3 +54,38 @@
 .form details label + label {
   margin-top: var(--space-3);
 }
+
+.history {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history li {
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.history h2, .history p {
+  margin: 0 0 var(--space-2);
+}
+
+.history h2 {
+  font-size: 1rem;
+}
+
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.pages:empty {
+  display: none;
+}

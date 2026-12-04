@@ -72,6 +72,8 @@ Cancel/no_show avtomatik pul qaytarmır və komissiyanı sıfırlamır. financia
 
 rent_receipt, rent_refund, deposit_receipt, deposit_return, deposit_to_rent/deposit_to_damage və reversal ayrı növlərdir. Refund/reversal original_id və real refundable limit tələb edir. deposit_to_rent/deposit_to_damage/reversal owner/full hüququ tələb edir; daily yalnız icazəli qonaq pul əməliyyatlarını edir. Realtor settlement customer receipt deyil. Expense allocations eyni owner və cəmi amount_minor-a bərabərdir. Daily xərc təklif edir; owner/full təsdiqləyir. Ödənilib seçimi təsdiqsiz təklifi paid kimi hesabatlaşdırmır.
 
+`GET /expenses` aktiv sessiya və seçilən ev üçün `finance.read` tələb edir. Bir neçə evə bölünən qeyd yalnız bütün paylar üçün həmin icazə varsa qaytarılır. Müddəti bitən abunə oxumağa mane olmur. Sıra xərc tarixi və ID üzrə azalandır. Növbəti səhifə üçün serverin verdiyi `next_cursor` dəyişdirilmədən istifadə olunur. Ödənilən məbləğ faktiki ödəniş qeydlərindən, çek ID-ləri isə doğrulanmış media bağlılığından gəlir.
+
 ### İnventar
 
 Snapshot otaq/əşya siyahısının həmin andakı dəyişməz nüsxəsidir. Verən/alan ayrı submission-dır. saveAnswers yalnız öz tərəfinin draft-ını versiya ilə dəyişir. complete bütün otaqların explicit ok/problems/unable cavabını yoxlayır; tamamlanmış cavabı overwrite etmir. Correction yeni revision yaradır. Fayllar həmin tokenin property/event tərəfinə bağlıdır.

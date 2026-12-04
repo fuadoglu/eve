@@ -1,3 +1,10 @@
+import type { ExpenseProposalInput } from "./expense-proposal-contract.ts";
+
+export const expenseCategoryLabels: Record<ExpenseProposalInput["category"], string> = {
+  utilities: "Kommunal", building_service: "Bina xidməti", cleaning: "Təmizlik",
+  repair: "Təmir", purchase: "Alış", consumables: "Sərf materialı", other: "Digər",
+};
+
 export type ExpensePropertyOption = {
   id: string;
   owner_account_id: string;

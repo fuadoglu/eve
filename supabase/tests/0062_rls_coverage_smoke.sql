@@ -34,7 +34,7 @@ begin
           'manual_blocks','contacts','contact_properties','rent_entries','subscriptions','rooms','inventory_items','media_assets','media_bindings','idempotency_keys',
           'manager_invites','invite_properties','tasks','access_links','inspection_submissions',
           'inspection_snapshot_rooms','inspection_room_answers','task_transition_events','task_transition_media',
-          'expenses','expense_allocations','inspection_answers','inspection_events','inspection_days','guides','guide_versions','link_session_rate_limits','realtor_accounts','realtor_settlements','reservation_attribution_transfers','import_jobs','import_rows','notification_preferences','outbox')));
+          'expenses','expense_allocations','expense_payments','inspection_answers','inspection_events','inspection_days','guides','guide_versions','link_session_rate_limits','realtor_accounts','realtor_settlements','reservation_attribution_transfers','import_jobs','import_rows','notification_preferences','outbox')));
   if bad_count <> 0 then
     raise exception 'private RLS/grant allowlist mismatch: % tables',bad_count;
   end if;
@@ -177,6 +177,7 @@ begin
     ('task_transition_events','task_transition_events_media_internal_read'),
     ('task_transition_media','task_transition_media_proxy_internal_read'),
     ('expenses','expenses_executor_select'),
+    ('expense_payments','expense_payments_finance_read'),
     ('expense_allocations','expense_allocations_executor_select'),
     ('idempotency_keys','idempotency_keys_expense_read'),
     ('inspection_answers','inspection_answers_media_internal_read'),
@@ -228,7 +229,7 @@ begin
   select count(*) into table_count
   from pg_policy p join pg_class c on c.oid=p.polrelid
   where c.relnamespace='app_private'::regnamespace;
-  if table_count <> 172 then
+  if table_count <> 173 then
     raise exception 'unexpected private table policies: %',table_count;
   end if;
   if (select count(*) from (values
