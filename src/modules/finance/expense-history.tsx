@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { formatAznMinor } from "../reservations/reservation-contract.ts";
+import { ExpensePaymentForm } from "./expense-payment.tsx";
 import { ExpenseDecisionActions } from "./expense-decision.tsx";
 import { expenseCategoryLabels, parseExpensePropertyOption } from "./expense-entry-contract.ts";
-import { parseExpenseListQuery, parseExpensePage, type ExpensePage } from "./expense-list-contract.ts";
+import { parseExpenseListQuery, parseExpensePage, type ExpensePage, type Expense } from "./expense-list-contract.ts";
 import styles from "./expense-entry.module.css";
 
 const approvalLabels = { proposed: "Təsdiq gözləyir", approved: "Təsdiqlənib", rejected: "Rədd edilib" };
@@ -37,7 +38,7 @@ export function ExpenseHistory({ propertyId, cursor }: { propertyId: string; cur
         const page = parseExpensePage(body.data, query);
         if (!page) throw new Error("invalid_expense_list");
         const writable = new Set<string>();
-        if (page.items.some(({ approval }) => approval === "proposed")) {
+        if (page.items.some(canChangeExpense)) {
           try {
             const options = await fetch("/properties/expenses/options", { signal: controller.signal, cache: "no-store" });
             if (options.ok) {
@@ -73,6 +74,19 @@ export function ExpenseHistory({ propertyId, cursor }: { propertyId: string; cur
   </section>;
   if (state.kind !== "ready") return null;
 
+  function refresh() {
+    setNotice("");
+    setState({ kind: "loading" });
+    setAttempt((value) => value + 1);
+  }
+
+  function replaceExpense(updated: Expense, message: string) {
+    setState((current) => current.kind === "ready" ? { ...current, page: {
+      ...current.page, items: current.page.items.map((item) => item.id === updated.id ? updated : item),
+    } } : current);
+    setNotice(message);
+  }
+
   return <section aria-label="Ev üzrə xərclər">
     {notice && <p role="status">{notice}</p>}
     {!state.page.items.length ? <p>Bu səhifədə xərc qeydi yoxdur.</p>
@@ -86,17 +100,13 @@ export function ExpenseHistory({ propertyId, cursor }: { propertyId: string; cur
           <p>{approvalLabels[expense.approval]} · {paymentLabels[expense.payment_status]}</p>
           {expense.paid_minor > 0 && <p>Ödənilən: {formatAznMinor(expense.paid_minor)}</p>}
           {expense.note && <p>{expense.note}</p>}
-          {expense.approval === "proposed" && expense.allocations.every(({ property_id }) => state.writable.has(property_id))
-            && <ExpenseDecisionActions expense={expense} onDecision={(updated) => {
-              setState((current) => current.kind === "ready" ? { ...current, page: {
-                ...current.page, items: current.page.items.map((item) => item.id === updated.id ? updated : item),
-              } } : current);
-              setNotice(updated.approval === "approved" ? "Xərc təsdiqləndi." : "Xərc rədd edildi.");
-            }} onRefresh={() => {
-              setNotice("");
-              setState({ kind: "loading" });
-              setAttempt((value) => value + 1);
-            }} />}
+          {canChangeExpense(expense) && expense.allocations.every(({ property_id }) => state.writable.has(property_id))
+            && (expense.approval === "proposed"
+              ? <ExpenseDecisionActions expense={expense} onDecision={(updated) =>
+                replaceExpense(updated, updated.approval === "approved" ? "Xərc təsdiqləndi." : "Xərc rədd edildi.")}
+                onRefresh={refresh} />
+              : <ExpensePaymentForm key={expense.version} expense={expense}
+                onPayment={(updated) => replaceExpense(updated, "Ödəniş qeydə alındı.")} onRefresh={refresh} />)}
         </li>)}
       </ul>}
     <nav aria-label="Xərc siyahısı səhifələri" className={styles.pages}>
@@ -104,6 +114,11 @@ export function ExpenseHistory({ propertyId, cursor }: { propertyId: string; cur
       {state.page.next_cursor && <Link className="today-secondary-action" href={pageUrl(propertyId, state.page.next_cursor)}>Növbəti səhifə</Link>}
     </nav>
   </section>;
+}
+
+function canChangeExpense(expense: Expense) {
+  return expense.approval === "proposed" ||
+    (expense.approval === "approved" && expense.paid_minor < expense.amount_minor);
 }
 
 function pageUrl(propertyId: string, cursor?: string) {

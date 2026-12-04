@@ -76,6 +76,8 @@ rent_receipt, rent_refund, deposit_receipt, deposit_return, deposit_to_rent/depo
 
 `approveExpense` və `rejectExpense` yalnız `proposed` xərci dəyişir və bütün paylar üzrə `finance.manage` və aktiv sınaq/abunə tələb edir. Eyni aktor/açar/məlumat təkrarı cari xərc DTO-sunu qaytarır. Yeni sorğuda köhnə versiya və ya son vəziyyət 409 verir. Rədd səbəbi auditin reason sahəsində saxlanılır. Bu əməliyyatlar ödəniş qeydi yaratmır.
 
+`recordExpensePayment` yalnız təsdiqlənmiş xərcə faktiki ödəniş sətri əlavə edir. Tarix Bakı günü üzrə saxlanılır. Server bütün paylar üzrə aktiv yazma icazəsini, versiyanı və qalan məbləği yoxlayır. Eyni aktor/açar/məlumatın 24 saatlıq təkrarı cari DTO-nu qaytarır. Ödəniş sətrindəki unikal əməliyyat açarı həmin pencərədən sonra da ikinci yazıya mane olur. Ödəniş cəmi təsdiqli məbləği aşmır.
+
 ### İnventar
 
 Snapshot otaq/əşya siyahısının həmin andakı dəyişməz nüsxəsidir. Verən/alan ayrı submission-dır. saveAnswers yalnız öz tərəfinin draft-ını versiya ilə dəyişir. complete bütün otaqların explicit ok/problems/unable cavabını yoxlayır; tamamlanmış cavabı overwrite etmir. Correction yeni revision yaradır. Fayllar həmin tokenin property/event tərəfinə bağlıdır.

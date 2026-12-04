@@ -4183,6 +4183,14 @@
           "validation": []
         },
         {
+          "name": "note",
+          "type": "varchar(2000)",
+          "nullable": true,
+          "default": null,
+          "description": "Ödəniş barədə şəxsi qeyd",
+          "validation": []
+        },
+        {
           "name": "operation_key",
           "type": "varchar(64)",
           "nullable": false,

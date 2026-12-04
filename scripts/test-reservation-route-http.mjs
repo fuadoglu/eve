@@ -498,7 +498,44 @@ try {
   assert.equal((await rejection.json()).data.approval, "rejected");
   await rejectCard.getByText("Rədd edilib · Ödənilməyib", { exact: true }).waitFor();
 
-  console.log("PASS expense browser E2E: session-required property options, same-owner split, draft exclusion, invalid total, lost response replay, approval and rejection without payment");
+  await approveCard.getByText("Ödəniş qeyd et", { exact: true }).click();
+  await approveCard.getByLabel("Ödəniş məbləği (AZN)", { exact: true }).fill("8,50");
+  let partialPaymentSent;
+  let partialPaymentKey;
+  await page.route(`**/api/v1/expenses/${pendingApproveId}/payments`, async (route) => {
+    partialPaymentKey = route.request().headers()["idempotency-key"];
+    const firstResponse = await route.fetch();
+    if (firstResponse.status() === 201) partialPaymentSent = (await firstResponse.json()).data;
+    await route.abort();
+  }, { times: 1 });
+  await approveCard.getByRole("button", { name: "Ödənişi saxla", exact: true }).click();
+  await approveCard.getByRole("alert").getByText("Ödəniş qeydi təsdiqlənmədi.", { exact: false }).waitFor();
+  assert.equal(partialPaymentSent?.paid_minor, 850);
+  assert.equal(await approveCard.getByLabel("Ödəniş məbləği (AZN)", { exact: true }).inputValue(), "8,50");
+
+  const partialPaymentWait = page.waitForResponse(`${baseUrl}/api/v1/expenses/${pendingApproveId}/payments`);
+  await approveCard.getByRole("button", { name: "Ödənişi saxla", exact: true }).click();
+  const partialPayment = await partialPaymentWait;
+  assert.equal(partialPayment.status(), 201);
+  assert.equal(partialPayment.request().headers()["idempotency-key"], partialPaymentKey);
+  assert.equal((await partialPayment.json()).data.paid_minor, 850);
+  await approveCard.getByText("Təsdiqlənib · Qismən ödənilib", { exact: true }).waitFor();
+  assert.equal(await rejectCard.getByText("Ödəniş qeyd et", { exact: true }).count(), 0);
+
+  await approveCard.getByText("Ödəniş qeyd et", { exact: true }).click();
+  await approveCard.getByLabel("Ödəniş məbləği (AZN)", { exact: true }).fill("11,51");
+  await approveCard.getByRole("button", { name: "Ödənişi saxla", exact: true }).click();
+  await approveCard.getByRole("alert").getByText("Ödəniş qalan məbləği", { exact: false }).waitFor();
+  await approveCard.getByLabel("Ödəniş məbləği (AZN)", { exact: true }).fill("11,50");
+  const finalPaymentWait = page.waitForResponse(`${baseUrl}/api/v1/expenses/${pendingApproveId}/payments`);
+  await approveCard.getByRole("button", { name: "Ödənişi saxla", exact: true }).click();
+  const finalPayment = await finalPaymentWait;
+  assert.equal(finalPayment.status(), 201);
+  assert.equal((await finalPayment.json()).data.paid_minor, 2000);
+  await approveCard.getByText("Təsdiqlənib · Ödənilib", { exact: true }).waitFor();
+  assert.equal(await approveCard.getByText("Ödəniş qeyd et", { exact: true }).count(), 0);
+
+  console.log("PASS expense browser E2E: session-required property options, same-owner split, draft exclusion, invalid total, lost response replay, approval and rejection, partial and total ledger payment");
 
   console.log("PASS reservation + calendar browser E2E: authenticated context, mobile offline guard, rent/debt/overpayment/refund limit, balance refresh, idempotency/occupancy conflict, DB-backed calendar agenda/month, keyboard/accessibility/axe and 320/360/390/430px viewport targets; synthetic local Supabase");
   await context.close();
