@@ -2192,7 +2192,7 @@
       "parent_issue": 31,
       "milestone": "M5",
       "title": "Publish/safety-private təsnifatı",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "EVE-023.1"
       ],
@@ -2213,7 +2213,7 @@
       "out_of_scope": "Parent taskdan kənar modul/refaktor, provider faktının uydurulması, production publish.",
       "done_rule": "Owned fayllar, qəbul sübutu, müstəqil review və merged commit birlikdə olmalıdır.",
       "external_gates": [],
-      "expected_result": "Publish/safety-private təsnifatı üçün nəzərdə tutulan konkret artefakt mövcuddur; əvvəlki vahidlə eyni field/enum/default istifadə edilir və yalnız bu scope-un davranışı göstərilir.",
+      "expected_result": "Dərc olunmuş dil versiyaları və safety davamlılığı yoxlanıb. Qonağın imzalı sessiyası bələdçi və media sorğularını xam tokeni URL-ə çıxarmadan açır. Ləğv olunmuş keçid hər iki resursa girişi bağlayır. PR #182 və merged-main CI ilə yoxlanıb.",
       "parent_acceptance_reference": "AT20–21 camera scan"
     },
     {
