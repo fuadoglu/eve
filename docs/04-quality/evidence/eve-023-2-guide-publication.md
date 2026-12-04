@@ -11,3 +11,5 @@ R10, AT20–21 və D21/D55 üzrə komponent.
 | Public təhlükəsizlik | HTML-də noindex, safe DTO, eyni origin canonical foto URL-i və istifadəçi hərəkətinədək sıfır üçüncü tərəf sorğusu yoxlanılıb. |
 
 Fresh PostgreSQL 17, native Supabase PG17.11, API/RLS inventarı, 0231 regression və 0232 SQL smoke keçdi. Next production build və Chromium 360 px sınağı Auth, Storage və guest route ilə keçdi. Stable QR export, çap və kamera yoxlaması EVE-023.3-də qalır. Hosted migration tətbiqi ayrıca izlənir.
+
+Müstəqil baxışdan sonra scope cookie-si vaxtı məhdud server imzası aldı. Qonaq və digər scoped media nəticələri tokeni cavaba qaytarmayan eyni origin marşrutundan verilir. 058 exchange/guide/media üçün eyni checkout qaydasını tətbiq edir. Təzə sintetik zəncir və 360 px brauzer təkrar sınağında yalın hash və dəyişdirilmiş MAC rədd edildi, tokenless media işləyib revoke-dan sonra bağlandı. Checkout sərhədi SQL smoke ilə ayrıca sübut olundu.
