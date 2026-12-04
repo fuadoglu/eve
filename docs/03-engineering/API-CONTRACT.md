@@ -100,6 +100,8 @@ Draft guide blokları media_id saxlayır; public/scoped oxuma cavabları Rendere
 
 Panelin `/properties/{id}/public-preview` səhifəsi ictimai təqdimatın dəyişiklik etməyən önbaxışıdır. Şəxsi kontekst və foto GET-ləri aktiv sessiya, cari ev üzvlüyü və aktiv entitlement yoxlayır. Gallery yalnız eyni evə aid, serverdə təsdiqli `public_property` şəkillərini göstərir. Önizləmə DTO-su `PublicProperty` allowlist-inə uyğun qurulur, foto URL-i panelin öz origin-indəki qorunan proxy-yə gedir. Storage bucket/açarı, dəqiq ünvan, sahib və qonaq sahələri cavaba daxil edilmir. Təsvir və qaydalarda aşkarlanan telefon/email gizlədilir, istifadəçiyə media və mətn üçün məxfilik xəbərdarlığı verilir.
 
+Panel AZ/RU/EN locale üzrə ən son qaralamanı və ya mövcud dərc edilmiş versiyanı açır. İlk dəfə yaradılacaq locale üçün `expected_version=0` göndərilir. Guide yaradılarkən primary locale versiya 1 ilə boş draft alır. Mövcud draft hər uğurlu yeniləmədə növbəti versiyaya keçir. Dərc edilmiş sətir dəyişmir, ona edilən redaktə yeni draft olur. Xarici video üçün yalnız D52 allowlist-i keçərlidir.
+
 ## Xəta davranışı
 
 | HTTP / code | UX və server davranışı |

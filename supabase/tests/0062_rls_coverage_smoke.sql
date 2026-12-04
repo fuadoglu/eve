@@ -23,11 +23,11 @@ begin
         'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
       or has_table_privilege('app_executor',c.oid,
         'TRUNCATE,REFERENCES,TRIGGER')
-      or has_table_privilege('app_executor',c.oid,'DELETE') is distinct from (c.relname='realtor_accounts')
+      or has_table_privilege('app_executor',c.oid,'DELETE') is distinct from (c.relname in ('realtor_accounts','media_bindings'))
       or has_table_privilege('app_executor',c.oid,'UPDATE') is distinct from
-        (c.relname in ('manager_invites','property_memberships','idempotency_keys','tasks','access_links','media_assets','link_session_rate_limits','reservations','reservation_placements','occupancy','realtor_accounts','import_jobs','outbox'))
+        (c.relname in ('manager_invites','property_memberships','idempotency_keys','tasks','access_links','media_assets','link_session_rate_limits','reservations','reservation_placements','occupancy','realtor_accounts','import_jobs','outbox','guides','guide_versions'))
       or has_table_privilege('app_executor',c.oid,'INSERT') is distinct from
-        (c.relname in ('owner_accounts','properties','trial_claims','subscriptions','rooms','inventory_items','media_bindings','media_assets','manager_invites','invite_properties','property_memberships','manager_invite_accept_context','reservations','reservation_placements','occupancy','rent_entries','realtor_accounts','realtor_settlements','outbox','audit_events','idempotency_keys','task_transition_events','task_transition_media','link_session_rate_limits','tasks','access_links','reservation_attribution_transfers','inspection_days','inspection_events','expenses','expense_allocations','expense_payments','recurring_expenses','import_jobs','import_rows'))
+        (c.relname in ('owner_accounts','properties','trial_claims','subscriptions','rooms','inventory_items','media_bindings','media_assets','manager_invites','invite_properties','property_memberships','manager_invite_accept_context','reservations','reservation_placements','occupancy','rent_entries','realtor_accounts','realtor_settlements','outbox','audit_events','idempotency_keys','task_transition_events','task_transition_media','link_session_rate_limits','tasks','access_links','reservation_attribution_transfers','inspection_days','inspection_events','expenses','expense_allocations','expense_payments','recurring_expenses','import_jobs','import_rows','guides','guide_versions'))
       or has_table_privilege('app_executor',c.oid,'SELECT') is distinct from
         (c.relname in ('profiles','owner_accounts','properties','occupancy',
           'property_memberships','reservations','reservation_placements',
@@ -218,7 +218,13 @@ begin
     ('guides','guides_media_internal_read'),
     ('guide_versions','guide_versions_media_internal_read'),
     ('public_pages','public_pages_private_preview_read'),
-    ('media_assets','media_assets_private_preview_read')
+    ('media_assets','media_assets_private_preview_read'),
+    ('subscriptions','guide_subscriptions_scoped_read'),
+    ('guides','guide_rows_scoped_read'),
+    ('guide_versions','guide_versions_scoped_read'),
+    ('media_assets','guide_media_scoped_read'),
+    ('media_bindings','guide_media_binding_read'),
+    ('idempotency_keys','guide_idempotency_read')
   ) as expected(table_name,policy_name)
   left join pg_class c on c.relname=expected.table_name
     and c.relnamespace='app_private'::regnamespace
@@ -250,7 +256,7 @@ begin
   select count(*) into table_count
   from pg_policy p join pg_class c on c.oid=p.polrelid
   where c.relnamespace='app_private'::regnamespace;
-  if table_count <> 196 then
+  if table_count <> 210 then
     raise exception 'unexpected private table policies: %',table_count;
   end if;
   if (select count(*) from pg_policy

@@ -13577,7 +13577,8 @@
           },
           "text": {
             "type": "string",
-            "maxLength": 10000
+            "maxLength": 10000,
+            "minLength": 1
           }
         },
         "required": [
@@ -13637,7 +13638,8 @@
           "allowed_external_url": {
             "type": "string",
             "maxLength": 2048,
-            "format": "uri"
+            "format": "uri",
+            "pattern": "^https://www\\.youtube\\.com/watch\\?v=[A-Za-z0-9_-]{11}$"
           },
           "caption": {
             "type": "string",

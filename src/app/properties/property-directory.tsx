@@ -80,6 +80,8 @@ export function PropertyDirectory() {
             aria-label={`${property.name}: Xərclər`}>Xərclər</Link>
           <Link className="today-secondary-action" href={`/properties/${property.id}/public-preview`}
             aria-label={`${property.name}: İctimai önbaxış`}>İctimai önbaxış</Link>
+          <Link className="today-secondary-action" href={`/properties/${property.id}/guides`}
+            aria-label={`${property.name}: Təlimatlar`}>Təlimatlar</Link>
         </li>)}
       </ul>}
   </>;

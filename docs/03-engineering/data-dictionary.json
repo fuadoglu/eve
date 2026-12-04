@@ -326,27 +326,32 @@
       "items": {
         "oneOf": [
           {
-            "type": "text",
+            "id": "uuid",
+            "kind": "text",
             "text": "string:1..10000"
           },
           {
-            "type": "warning",
+            "id": "uuid",
+            "kind": "warning",
             "text": "string:1..2000"
           },
           {
-            "type": "image",
-            "media_asset_id": "uuid",
-            "caption": "string:0..500"
+            "id": "uuid",
+            "kind": "image",
+            "media_id": "uuid",
+            "alt": "string:0..250",
+            "caption": "optional string:0..500"
           },
           {
-            "type": "video",
-            "media_asset_id": "uuid|null",
-            "allowed_url": "https allowlist|null",
-            "caption": "string:0..500"
+            "id": "uuid",
+            "kind": "video",
+            "media_id": "optional uuid",
+            "allowed_external_url": "optional canonical YouTube watch URL (D52)",
+            "caption": "optional string:0..500"
           }
         ]
       },
-      "rule": "video üçün media_asset_id və allowed_url-dan dəqiq biri; arbitrary HTML yoxdur"
+      "rule": "Blok ID-si qaralamada unikaldır; video üçün media_id və allowed_external_url-dan dəqiq biri; arbitrary HTML yoxdur"
     },
     "public_page_snapshot": {
       "additionalProperties": false,
