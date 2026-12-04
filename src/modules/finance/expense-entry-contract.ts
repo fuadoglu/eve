@@ -23,3 +23,35 @@ export function parseExpensePropertyOption(value: unknown): ExpensePropertyOptio
       typeof name !== "string" || typeof area !== "string" || typeof can_approve !== "boolean") return null;
   return { id, owner_account_id, name, area, can_approve };
 }
+
+export type RecurringExpenseInput = {
+  property_id: string;
+  category: ExpenseProposalInput["category"];
+  day_of_month: number;
+  fixed_minor: number | null;
+  title: string;
+};
+
+export function parseRecurringExpenseInput(value: unknown): RecurringExpenseInput | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value) ||
+      Object.keys(value).some((key) => !["property_id", "category", "day_of_month", "fixed_minor", "title"].includes(key))) return null;
+  const { property_id, category, day_of_month, fixed_minor = null, title } = value as Record<string, unknown>;
+  if (typeof property_id !== "string" || !uuid.test(property_id.toLowerCase()) ||
+      typeof category !== "string" || !Object.hasOwn(expenseCategoryLabels, category) ||
+      typeof day_of_month !== "number" || !Number.isInteger(day_of_month) || day_of_month < 1 || day_of_month > 31 ||
+      (fixed_minor !== null && (typeof fixed_minor !== "number" || !Number.isSafeInteger(fixed_minor) || fixed_minor < 1)) ||
+      typeof title !== "string" || !title.trim() || [...title.trim()].length > 160) return null;
+  return { property_id: property_id.toLowerCase(), category: category as RecurringExpenseInput["category"],
+    day_of_month, fixed_minor, title: title.trim() };
+}
+
+export function parseRecurringExpense(value: unknown) {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const { id, enabled, version, created_at, updated_at, ...fields } = value as Record<string, unknown>;
+  const input = parseRecurringExpenseInput(fields);
+  if (!input || typeof id !== "string" || !uuid.test(id) || typeof enabled !== "boolean" ||
+      typeof version !== "number" || !Number.isSafeInteger(version) || version < 1 ||
+      typeof created_at !== "string" || !Number.isFinite(Date.parse(created_at)) ||
+      typeof updated_at !== "string" || !Number.isFinite(Date.parse(updated_at))) return null;
+  return { ...input, id, enabled, version, created_at, updated_at };
+}

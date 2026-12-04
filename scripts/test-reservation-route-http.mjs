@@ -414,7 +414,7 @@ try {
   assert.deepEqual(new Set((await eligibleResponse.json()).properties.map(({ id }) => id)), new Set([propertyId, lostProperty.id]));
   await page.getByRole("combobox", { name: "Ev", exact: true }).selectOption(propertyId);
   await page.getByLabel("Məbləğ (AZN)", { exact: true }).fill("10,01");
-  await page.getByLabel("Kateqoriya").selectOption("cleaning");
+  await page.getByRole("group", { name: "Xərc məlumatı" }).getByLabel("Kateqoriya").selectOption("cleaning");
   await page.getByRole("checkbox", { name: "Bölüşdür" }).check();
   await page.getByLabel(/E2E test home/).fill("5,01");
   await page.getByLabel(/E2E yeni ev/).fill("4");
@@ -534,6 +534,22 @@ try {
   assert.equal((await finalPayment.json()).data.paid_minor, 2000);
   await approveCard.getByText("Təsdiqlənib · Ödənilib", { exact: true }).waitFor();
   assert.equal(await approveCard.getByText("Ödəniş qeyd et", { exact: true }).count(), 0);
+
+  await page.goto(`${baseUrl}/properties/expenses`);
+  await page.getByText("Aylıq xərc planı", { exact: true }).click();
+  const recurring = page.getByRole("group", { name: "Aylıq qaralama" });
+  await recurring.getByRole("combobox", { name: "Ev", exact: true }).selectOption(propertyId);
+  await recurring.getByLabel("Başlıq").fill("Aylıq su");
+  await recurring.getByLabel("Ayın günü").fill("31");
+  const recurringWait = page.waitForResponse(`${baseUrl}/api/v1/recurring-expenses`);
+  await recurring.getByRole("button", { name: "Planı saxla", exact: true }).click();
+  const recurringResponse = await recurringWait;
+  assert.equal(recurringResponse.status(), 201);
+  const { data: recurringDraft } = await recurringResponse.json();
+  assert.equal(recurringDraft.title, "Aylıq su");
+  assert.equal(recurringDraft.fixed_minor, null);
+  assert.equal(recurringDraft.property_id, propertyId);
+  await page.getByText("Aylıq xərc planı saxlanıldı. Ödəniş qeydə alınmadı.", { exact: true }).waitFor();
 
   console.log("PASS expense browser E2E: session-required property options, same-owner split, draft exclusion, invalid total, lost response replay, approval and rejection, partial and total ledger payment");
 

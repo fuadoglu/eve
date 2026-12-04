@@ -6,6 +6,7 @@ import { parseAznMinor, formatAznMinor } from "../reservations/reservation-contr
 import { bakuToday } from "./rent-money-view-model.ts";
 import { expenseCategoryLabels, parseExpensePropertyOption, type ExpensePropertyOption } from "./expense-entry-contract.ts";
 import { parseExpenseProposal, parseExpenseProposalInput, type ExpenseProposalInput } from "./expense-proposal-contract.ts";
+import { RecurringExpenseForm } from "./recurring-expense-form.tsx";
 import styles from "./expense-entry.module.css";
 
 type OptionsState =
@@ -55,7 +56,11 @@ export function ExpenseEntry() {
     <p>Xərc əlavə etmək üçün sınaq müddəti və ya abunəsi qüvvədə olan evə girişiniz olmalıdır.</p>
     <Link className="today-secondary-action" href="/properties">Mənzillərə qayıt</Link>
   </section>;
-  return <ExpenseForm properties={state.properties} />;
+  const managed = state.properties.filter(({ can_approve }) => can_approve);
+  return <>
+    <ExpenseForm properties={state.properties} />
+    {managed.length > 0 && <RecurringExpenseForm properties={managed} />}
+  </>;
 }
 
 function ExpenseForm({ properties }: { properties: ExpensePropertyOption[] }) {
