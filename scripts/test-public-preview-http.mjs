@@ -103,12 +103,12 @@ try {
   assert.deepEqual([...(await loadedImage.body())], [...image]);
 
   await page.getByLabel("Başlıq").fill("Sakit sahil evi");
-  await page.getByLabel("Təsvir").fill("Dənizə yaxın. test@example.org");
+  await page.getByLabel("Təsvir").fill("Dənizə yaxın. test@example.org və 555-12-34");
   await page.getByRole("checkbox", { name: "Şəkil 1" }).check();
   await page.getByRole("button", { name: "Önbaxışı göstər" }).click();
   const preview = page.getByRole("region", { name: "İctimai görünüş" });
   await preview.getByRole("heading", { name: "Sakit sahil evi" }).waitFor();
-  assert.doesNotMatch(await preview.innerText(), /test@example.org|private-fixture-address/);
+  assert.doesNotMatch(await preview.innerText(), /test@example.org|555-12-34|private-fixture-address/);
   assert.equal(await preview.getByRole("img").getAttribute("src"), photoUrl);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.equal(sql(`select count(*) from app_private.public_pages where property_id='${property}';`), "0");

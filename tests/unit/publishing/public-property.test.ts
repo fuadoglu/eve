@@ -14,7 +14,7 @@ const source = {
 };
 const draft = {
   locale: "az", title: "Bakı evi", description: "Dənizə yaxındır. test@example.org və +994 (50) 123-45-67",
-  amenities: ["Wi-Fi"], rules: ["Giriş 14:00", "Məlumat üçün 050 123 45 67"], media_ids: [asset],
+  amenities: ["Wi-Fi"], rules: ["Giriş 14:00", "Məlumat üçün 050 123 45 67", "Şəhər telefonu 555-12-34"], media_ids: [asset],
   approximate_lat: 40.362918, approximate_lng: 49.823456,
 };
 
@@ -28,7 +28,7 @@ test("preview maps a strict public allowlist, redacts basic contact text and emi
     description: "Dənizə yaxındır. […] və […]", media: [{
       id: asset, url: `${origin}/properties/public-preview/media/${asset}`, kind: "image", alt: "Bakı evi · şəkil 1",
     }],
-    amenities: ["Wi-Fi"], rules: ["Giriş 14:00", "Məlumat üçün […]"], supported_locales: ["az"],
+    amenities: ["Wi-Fi"], rules: ["Giriş 14:00", "Məlumat üçün […]", "Şəhər telefonu […]"], supported_locales: ["az"],
     locale: "az", dates_enabled: false, price_enabled: false, room_count: 3, bed_count: 2, max_guests: 4,
     default_check_in: "14:00", default_check_out: "12:00",
   });

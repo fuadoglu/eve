@@ -4,7 +4,7 @@ const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const SLUG = /^[A-Za-z0-9_-]{16,80}$/;
 const HH_MM = /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/;
 const EMAIL = /[\p{L}\p{N}.!#$%&'*+/=?^_`{|}~-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/giu;
-const PHONE = /(?<![\p{L}\p{N}])(?:\+|00)?(?:\(?\d\)?[\s().-]*){7,14}\d(?![\p{L}\p{N}])/gu;
+const PHONE = /(?<![\p{L}\p{N}])(?:\+|00)?(?:\(?\d\)?[\s().-]*){6,14}\d(?![\p{L}\p{N}])/gu;
 
 export type PublicLocale = (typeof LOCALES)[number];
 

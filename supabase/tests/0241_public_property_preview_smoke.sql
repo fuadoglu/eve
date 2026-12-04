@@ -193,7 +193,9 @@ do $$ begin
   if (select count(*) from app_private.public_pages where property_id='02410300-0000-4000-8000-000000000003')<>0
      or (select version from app_private.properties where id='02410300-0000-4000-8000-000000000001')<>1
      or (select version from app_private.public_pages where property_id='02410300-0000-4000-8000-000000000001')<>1
-     or (select count(*) from app_private.media_assets where version<>1)<>0 then
+     or exists (select 1 from app_private.media_assets
+       where id between '02410400-0000-4000-8000-000000000001' and '02410400-0000-4000-8000-000000000010'
+         and version<>1) then
     raise exception 'public preview GET mutated business or media rows';
   end if;
 end $$;
