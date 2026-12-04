@@ -27,7 +27,7 @@ begin
       or has_table_privilege('app_executor',c.oid,'UPDATE') is distinct from
         (c.relname in ('manager_invites','property_memberships','idempotency_keys','tasks','access_links','media_assets','link_session_rate_limits','reservations','reservation_placements','occupancy','realtor_accounts','import_jobs','outbox'))
       or has_table_privilege('app_executor',c.oid,'INSERT') is distinct from
-        (c.relname in ('owner_accounts','properties','trial_claims','subscriptions','rooms','inventory_items','media_bindings','media_assets','manager_invites','invite_properties','property_memberships','manager_invite_accept_context','reservations','reservation_placements','occupancy','rent_entries','realtor_accounts','realtor_settlements','outbox','audit_events','idempotency_keys','task_transition_events','task_transition_media','link_session_rate_limits','tasks','access_links','reservation_attribution_transfers','inspection_days','inspection_events','expenses','expense_allocations','import_jobs','import_rows'))
+        (c.relname in ('owner_accounts','properties','trial_claims','subscriptions','rooms','inventory_items','media_bindings','media_assets','manager_invites','invite_properties','property_memberships','manager_invite_accept_context','reservations','reservation_placements','occupancy','rent_entries','realtor_accounts','realtor_settlements','outbox','audit_events','idempotency_keys','task_transition_events','task_transition_media','link_session_rate_limits','tasks','access_links','reservation_attribution_transfers','inspection_days','inspection_events','expenses','expense_allocations','expense_payments','import_jobs','import_rows'))
       or has_table_privilege('app_executor',c.oid,'SELECT') is distinct from
         (c.relname in ('profiles','owner_accounts','properties','occupancy',
           'property_memberships','reservations','reservation_placements',
@@ -42,7 +42,7 @@ begin
   if (select count(*) from pg_attribute a
       where a.attrelid='app_private.expenses'::regclass and a.attnum>0 and not a.attisdropped
         and has_column_privilege('app_executor',a.attrelid,a.attnum,'UPDATE')
-          is distinct from (a.attname in ('approval','approved_by','version','updated_at')))<>0 then
+          is distinct from (a.attname in ('approval','approved_by','payment_status','version','updated_at')))<>0 then
     raise exception 'expense decision update grant is not column scoped';
   end if;
 
@@ -188,6 +188,7 @@ begin
     ('expense_allocations','expense_allocations_executor_select'),
     ('idempotency_keys','idempotency_keys_expense_read'),
     ('idempotency_keys','idempotency_keys_expense_decision_read'),
+    ('idempotency_keys','idempotency_keys_expense_payment_read'),
     ('inspection_answers','inspection_answers_media_internal_read'),
     ('inspection_submissions','inspection_submissions_media_internal_read'),
     ('inspection_events','inspection_events_media_internal_read'),
@@ -237,7 +238,7 @@ begin
   select count(*) into table_count
   from pg_policy p join pg_class c on c.oid=p.polrelid
   where c.relnamespace='app_private'::regnamespace;
-  if table_count <> 178 then
+  if table_count <> 183 then
     raise exception 'unexpected private table policies: %',table_count;
   end if;
   if (select count(*) from (values
@@ -258,6 +259,10 @@ begin
         ('expense_allocations','expense_allocations_scoped_task_insert','a'),
         ('idempotency_keys','idempotency_keys_scoped_task_insert','a'),
         ('idempotency_keys','idempotency_keys_property_create_insert','a'),
+        ('expenses','expenses_payment_update','w'),
+        ('expense_payments','expense_payments_actor_insert','a'),
+        ('idempotency_keys','idempotency_keys_expense_payment_insert','a'),
+        ('idempotency_keys','idempotency_keys_expense_payment_update','w'),
         ('expenses','expenses_decision_update','w'),
         ('audit_events','audit_events_expense_decision_insert','a'),
         ('idempotency_keys','idempotency_keys_expense_decision_insert','a'),
@@ -269,7 +274,7 @@ begin
         and c.relnamespace='app_private'::regnamespace
       join pg_policy p on p.polrelid=c.oid and p.polname=expected.policy_name
         and p.polcmd=expected.command
-        and p.polroles=array['app_executor'::regrole::oid]) <> 11 then
+        and p.polroles=array['app_executor'::regrole::oid]) <> 15 then
     raise exception 'scoped task write policies missing or mis-scoped';
   end if;
   if not exists (select 1 from pg_policy where polrelid='app_private.link_session_rate_limits'::regclass

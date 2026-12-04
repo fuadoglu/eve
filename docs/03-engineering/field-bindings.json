@@ -54,6 +54,14 @@
       "note": "API-dəki null/omission PATCH semantikası saxlanır; server derived owner/property ayrıca yoxlanır."
     },
     {
+      "schema": "ExpensePaymentInput",
+      "api_field": "note",
+      "table": "expense_payments",
+      "column": "note",
+      "mode": "direct",
+      "note": "Yazıdakı şəxsi qeyd ödəniş sətirində saxlanılır."
+    },
+    {
       "schema": "Property",
       "api_field": "name",
       "table": "properties",

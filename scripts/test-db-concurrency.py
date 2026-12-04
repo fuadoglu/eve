@@ -554,6 +554,91 @@ select api.record_realtor_settlement('{reservation_id}',
         psql(cleanup)
 
 
+def run_expense_payment_race() -> None:
+    actor, session, owner, home, expense = (str(uuid.uuid4()) for _ in range(5))
+    claims = f'{{"sub":"{actor}","session_id":"{session}","iat":1800000000}}'
+    cleanup = f"""
+        begin;
+        set local session_replication_role=replica;
+        delete from app_private.audit_events where resource_id='{expense}';
+        delete from app_private.idempotency_keys where result_id='{expense}';
+        delete from app_private.expense_payments where expense_id='{expense}';
+        delete from app_private.expense_allocations where expense_id='{expense}';
+        delete from app_private.expenses where id='{expense}';
+        delete from app_private.subscriptions where property_id='{home}';
+        delete from app_private.properties where id='{home}';
+        delete from app_private.owner_accounts where id='{owner}';
+        delete from auth.sessions where id='{session}';
+        delete from auth.users where id='{actor}';
+        commit;
+    """
+    psql(f"""
+        begin;
+        insert into auth.users(id) values ('{actor}');
+        insert into auth.sessions(id,user_id,created_at) values ('{session}','{actor}',now());
+        insert into app_private.owner_accounts(id,owner_user_id) values ('{owner}','{actor}');
+        insert into app_private.properties(id,owner_account_id,name,area)
+          values ('{home}','{owner}','Expense race fixture','Synthetic');
+        insert into app_private.subscriptions(owner_account_id,property_id,state,current_end)
+          values ('{owner}','{home}','active',now()+interval '1 month');
+        insert into app_private.expenses(id,owner_account_id,category,total_minor,approval,expense_date,submitted_by,approved_by)
+          values ('{expense}','{owner}','repair',1000,'approved',current_date,'{actor}','{actor}');
+        insert into app_private.expense_allocations(owner_account_id,property_id,expense_id,amount_minor)
+          values ('{owner}','{home}','{expense}',1000);
+        commit;
+    """)
+    first: subprocess.Popen[str] | None = None
+    second: subprocess.Popen[str] | None = None
+
+    def command(key: str) -> str:
+        return f"""
+            begin;
+            set local role authenticated;
+            set local request.jwt.claims='{claims}';
+            select api.record_expense_payment('{expense}',1,700,current_date,null,'{key}');
+        """
+
+    try:
+        first = subprocess.Popen(psql_args(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        assert first.stdin and first.stdout
+        first.stdin.write(command("expense-race-winner") + "\n\\echo EXPENSE_PAYMENT_WRITTEN\n")
+        first.stdin.flush()
+        reached, output = wait_for_marker(first.stdout, "EXPENSE_PAYMENT_WRITTEN")
+        if not reached:
+            raise RuntimeError(f"first expense payment did not reach its uncommitted write: {output}")
+
+        second = subprocess.Popen(psql_args(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        assert second.stdin and second.stderr
+        second.stdin.write(command("expense-race-loser") + "commit;\n")
+        second.stdin.close()
+        wait_for_lock_waiters(expense, 1)
+
+        first.stdin.write("commit;\n")
+        first.stdin.close()
+        if first.wait(timeout=20) != 0:
+            raise RuntimeError("winning expense payment did not commit")
+        if second.wait(timeout=20) == 0 or "expense_payment_conflict" not in second.stderr.read():
+            raise RuntimeError("concurrent stale expense payment did not conflict")
+
+        outcome = psql(f"""
+            select e.version||':'||e.payment_status||':'||count(p.id)||':'||sum(p.amount_minor)
+            from app_private.expenses e join app_private.expense_payments p on p.expense_id=e.id
+            where e.id='{expense}' group by e.id;
+        """).stdout.strip()
+        if outcome != "2:partial:1:700":
+            raise RuntimeError(f"expense payment race invariant mismatch: {outcome}")
+    finally:
+        for process in (first, second):
+            if process is not None and process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=3)
+        psql(cleanup)
+
+
 def run_first_trial_race(owner_user: str) -> None:
     winner_sql = f"""
 begin;
@@ -729,6 +814,7 @@ commit;
         run_first_trial_race(trial_owner)
         run_verified_billing_order_race()
         run_realtor_settlement_balance_race()
+        run_expense_payment_race()
     finally:
         psql(cleanup)
         psql(
@@ -747,6 +833,7 @@ commit;
     print("PASS hold-expiry retry: repeated catch-up is idempotent")
     print("PASS first-trial concurrency: 2 concurrent property creates, 1 trial claim, 1 trialing, 1 draft")
     print("PASS billing concurrency: concurrent verified callbacks create one paid period and replay the winner")
+    print("PASS expense payment concurrency: same version yields one partial payment and one stale conflict")
     print("PASS realtor settlement concurrency: one same-version transfer commits, one gets stale balance conflict")
     print("LIMIT synthetic PostgreSQL only; no booking-create/idempotency API, public departure query, hosted DB, or production evidence")
     return 0

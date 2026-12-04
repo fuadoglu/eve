@@ -100,3 +100,18 @@
   min-height: 60px;
   font: inherit;
 }
+
+.decision input {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.decision summary {
+  min-height: 44px;
+  line-height: 44px;
+  cursor: pointer;
+}

@@ -34,6 +34,16 @@ export async function decideExpense(
   });
 }
 
+export async function recordExpensePayment(
+  id: string, version: number, amount: number, occurredOn: string, note: string | null, key: string,
+): Promise<unknown> {
+  const client = await getActiveClient();
+  return rpc(client, "record_expense_payment", {
+    p_expense_id: id, p_expected_version: version, p_amount_minor: amount,
+    p_occurred_on: occurredOn, p_note: note, p_idempotency_key: key,
+  });
+}
+
 export async function listExpensePropertyOptions(): Promise<ExpensePropertyOption[]> {
   const client = await getActiveClient();
   const properties: ExpensePropertyOption[] = [];

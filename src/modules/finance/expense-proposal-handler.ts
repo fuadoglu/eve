@@ -89,6 +89,54 @@ export async function handleExpenseDecisionPost(
   }
 }
 
+type RecordExpensePayment = (
+  id: string, version: number, amount: number, occurredOn: string, note: string | null, key: string,
+) => Promise<unknown>;
+
+export async function handleExpensePaymentPost(request: Request, id: string, record: RecordExpensePayment): Promise<Response> {
+  try {
+    if (!sameOrigin(request)) return error(403, "FORBIDDEN", "Sorğu bu mənbədən qəbul edilmir.");
+    const key = request.headers.get("idempotency-key");
+    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ||
+        !key || !/^[A-Za-z0-9_-]{16,128}$/.test(key) ||
+        request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
+      return error(400, "VALIDATION_ERROR", "Sorğunun formatı düzgün deyil.");
+    }
+    let body: unknown;
+    try { body = await request.json(); }
+    catch { return error(400, "VALIDATION_ERROR", "Sorğunun formatı düzgün deyil."); }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return error(422, "VALIDATION_ERROR", "Ödəniş məlumatını yoxlayın.");
+    }
+    const fields = body as Record<string, unknown>;
+    const { expected_version: version, amount_minor: amount, occurred_on: date, note } = fields;
+    if (typeof version !== "number" || !Number.isSafeInteger(version) || version < 1 ||
+        typeof amount !== "number" || !Number.isSafeInteger(amount) || amount < 1 ||
+        typeof date !== "string" || !validPaymentDate(date) ||
+        ("note" in fields && (typeof note !== "string" || [...note].length > 2000)) ||
+        Object.keys(fields).some((field) => !["expected_version", "amount_minor", "occurred_on", "note"].includes(field))) {
+      return error(422, "VALIDATION_ERROR", "Ödəniş məlumatını yoxlayın.");
+    }
+    const data = parseExpense(await record(id, version, amount, date, typeof note === "string" ? note.trim() || null : null, key));
+    if (!data || data.id.toLowerCase() !== id.toLowerCase() || data.version <= version ||
+        data.approval !== "approved" || data.paid_minor < amount) throw new Error("invalid_expense_payment");
+    return json(201, { data, meta: { request_id: crypto.randomUUID() } });
+  } catch (cause) {
+    const code = cause instanceof ExpenseProposalError ? cause.code : "PROVIDER_UNAVAILABLE";
+    if (code === "UNAUTHENTICATED") return error(401, code, "Davam etmək üçün daxil olun.");
+    if (code === "FORBIDDEN") return error(403, code, "Bu xərc üzrə ödəniş qeydi aparmaq icazəniz yoxdur.");
+    if (code === "CONFLICT") return error(409, code, "Xərc dəyişib. Siyahını yeniləyin və qalığı yoxlayın.");
+    if (code === "VALIDATION_ERROR") return error(422, code, "Ödəniş məbləğini, qalığı və tarixi yoxlayın.");
+    return error(503, "PROVIDER_UNAVAILABLE", "Ödəniş qeydi təsdiqlənmədi.");
+  }
+}
+
+function validPaymentDate(date: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date.startsWith("0000")) return false;
+  const parsed = new Date(`${date}T00:00:00Z`);
+  return Number.isFinite(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === date;
+}
+
 function sameOrigin(request: Request): boolean {
   const app = new URL(getAppBaseUrl().url);
   const host = request.headers.get("host");
