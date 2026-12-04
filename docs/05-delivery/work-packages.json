@@ -2343,7 +2343,7 @@
       "parent_issue": 33,
       "milestone": "M5",
       "title": "Available nights/departures projection",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "EVE-010.3",
         "EVE-024.3"
@@ -2365,7 +2365,7 @@
       "out_of_scope": "Parent taskdan kənar modul/refaktor, provider faktının uydurulması, production publish.",
       "done_rule": "Owned fayllar, qəbul sübutu, müstəqil review və merged commit birlikdə olmalıdır.",
       "external_gates": [],
-      "expected_result": "Available nights/departures projection üçün nəzərdə tutulan konkret artefakt mövcuddur; aid müqavilə/constraint şəffaf yazılıb və müsbət nümunə doğrudur.",
+      "expected_result": "Bakı vaxtı ilə boş gecələr və ayrıca çıxış günləri qaytarılır. Dolu gecə əvvəlki boş gecənin çıxışı ola bilər. Anonim cavabda doluluq səbəbi və qonaq məlumatı görünmür. PR #183 və merged-main CI ilə yoxlanıb.",
       "parent_acceptance_reference": "AT08,AT24 stale/range"
     },
     {
