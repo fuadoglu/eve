@@ -224,7 +224,8 @@ begin
     ('guide_versions','guide_versions_scoped_read'),
     ('media_assets','guide_media_scoped_read'),
     ('media_bindings','guide_media_binding_read'),
-    ('idempotency_keys','guide_idempotency_read')
+    ('idempotency_keys','guide_idempotency_read'),
+    ('idempotency_keys','guide_locale_idempotency_read')
   ) as expected(table_name,policy_name)
   left join pg_class c on c.relname=expected.table_name
     and c.relnamespace='app_private'::regnamespace
@@ -256,7 +257,7 @@ begin
   select count(*) into table_count
   from pg_policy p join pg_class c on c.oid=p.polrelid
   where c.relnamespace='app_private'::regnamespace;
-  if table_count <> 210 then
+  if table_count <> 213 then
     raise exception 'unexpected private table policies: %',table_count;
   end if;
   if (select count(*) from pg_policy
