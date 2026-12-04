@@ -6119,6 +6119,63 @@
         }
       }
     },
+    "/guides/{id}/media-options": {
+      "get": {
+        "operationId": "listGuideDraftMedia",
+        "summary": "Təlimat qaralaması üçün təsdiqli media",
+        "description": "Yalnız təlimatın evinə və məzmun kateqoriyasına aid uyğun fayl ID-ləri. Storage lokasiyası və yükləmə keçidi cavaba daxil edilmir.",
+        "tags": [
+          "guides"
+        ],
+        "x-requirements": [
+          "R10"
+        ],
+        "x-capability": "guide.manage",
+        "x-entitlement": "active",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Aktiv evə aid təsdiqli fayllar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuideDraftMediaPageEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-safe-read": true
+      }
+    },
     "/guides/{id}/publish": {
       "post": {
         "operationId": "publishGuideLocale",
@@ -16573,6 +16630,60 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/Guide"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "GuideDraftMediaPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "image",
+                    "video"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "kind"
+              ]
+            }
+          },
+          "next_cursor": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
+      "GuideDraftMediaPageEnvelope": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/GuideDraftMediaPage"
           },
           "meta": {
             "$ref": "#/components/schemas/Meta"

@@ -9611,6 +9611,16 @@
           ]
         },
         {
+          "name": "guide_response",
+          "type": "jsonb",
+          "nullable": true,
+          "default": null,
+          "description": "createGuide və saveGuideLocale əməliyyatlarının eyni açar üzrə əvvəlki DTO cavabı; token, Storage lokasiyası və credential saxlanmır",
+          "validation": [
+            "guide_response IS NULL OR (jsonb_typeof(guide_response) = 'object' AND operation_id IN ('createGuide','saveGuideLocale'))"
+          ]
+        },
+        {
           "name": "response_status",
           "type": "integer",
           "nullable": true,

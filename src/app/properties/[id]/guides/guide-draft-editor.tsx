@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { guideRequestError, type GuideListItem, type Locale } from "./guide-ui-contract";
 import styles from "./guides.module.css";
 
@@ -24,6 +24,7 @@ export function GuideDraftEditor({ guide, onBack }: { guide: GuideListItem; onBa
   const [busy, setBusy] = useState(false);
   const [ack, setAck] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const intent = useRef<{ target: string; body: string; key: string } | null>(null);
   const localeUrl = `/api/v1/guides/${encodeURIComponent(guide.id)}/locales/${locale}`;
   const dirty = saved !== null && draft !== null && JSON.stringify(saved) !== JSON.stringify(draft);
 
@@ -99,13 +100,17 @@ export function GuideDraftEditor({ guide, onBack }: { guide: GuideListItem; onBa
     setAck(false);
     setSaveError(0);
     try {
+      const body = JSON.stringify({ expected_version: draft.version, title: draft.title.trim(), blocks: draft.blocks });
+      if (intent.current?.target !== localeUrl || intent.current.body !== body) {
+        intent.current = { target: localeUrl, body, key: crypto.randomUUID() };
+      }
       const response = await fetch(localeUrl, {
-        method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ expected_version: draft.version, title: draft.title.trim(), blocks: draft.blocks }),
+        method: "PUT", headers: { "Content-Type": "application/json", "Idempotency-Key": intent.current.key }, body,
       });
       if (!response.ok) { setSaveError(response.status); return; }
       const item = readLocale(await response.json(), guide.id, locale);
       if (!item || item.version <= draft.version || item.published_at !== null) { setSaveError(503); return; }
+      intent.current = null;
       setDraft(item);
       setSaved(item);
       setAck(true);

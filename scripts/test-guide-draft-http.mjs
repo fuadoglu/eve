@@ -89,6 +89,8 @@ try {
   const createdGuide = await createdResponse;
   assert.equal(createdGuide.status(), 201);
   const { data: guide } = await createdGuide.json();
+  const creationKey = createdGuide.request().headers()["idempotency-key"];
+  assert.ok(creationKey);
   const az = `${base}/api/v1/guides/${guide.id}/locales/az`;
   const initial = await context.request.get(az);
   assert.equal(initial.status(), 200);
@@ -104,7 +106,10 @@ try {
   await page.getByLabel("Şəkil təsviri").fill("Giriş");
   await page.getByRole("button", { name: "Video əlavə et" }).click();
   await page.getByLabel("YouTube keçidi").fill("https://www.youtube.com/watch?v=M7lc1UVf-VE");
+  const saveResponse = page.waitForResponse((response) => response.url() === az && response.request().method() === "PUT");
   await page.getByRole("button", { name: "Qaralamanı saxla" }).click();
+  const firstSave = await saveResponse;
+  assert.equal(firstSave.status(), 200);
   await page.getByText("Qaralama saxlanıldı.", { exact: true }).waitFor();
   const stored = (await (await context.request.get(az)).json()).data;
   assert.equal(stored.version, 2);
@@ -121,10 +126,36 @@ try {
   const ru = await context.request.get(`${base}/api/v1/guides/${guide.id}/locales/ru`);
   assert.equal(ru.status(), 200);
   assert.equal((await ru.json()).data.version, 1);
-  const stale = await context.request.put(az, { headers: { Origin: base }, data: {
+  const stale = await context.request.put(az, { headers: { Origin: base, "Idempotency-Key": randomUUID() }, data: {
     expected_version: 1, title: "Stale overwrite", blocks: stored.blocks,
   } });
   assert.equal(stale.status(), 409);
+  const originalKey = firstSave.request().headers()["idempotency-key"];
+  assert.ok(originalKey);
+  const later = await context.request.put(az, { headers: { Origin: base, "Idempotency-Key": randomUUID() }, data: {
+    expected_version: stored.version, title: "Yeni qaralama", blocks: stored.blocks,
+  } });
+  assert.equal(later.status(), 200);
+  const newer = (await later.json()).data;
+  assert.equal(newer.version, 3);
+  const replay = await context.request.put(az, {
+    headers: { Origin: base, "Idempotency-Key": originalKey },
+    data: firstSave.request().postDataJSON(),
+  });
+  assert.equal(replay.status(), 200);
+  assert.deepEqual((await replay.json()).data, stored);
+  const createReplay = await context.request.post(`${base}/api/v1/guides`, {
+    headers: { Origin: base, "Idempotency-Key": creationKey }, data: createdGuide.request().postDataJSON(),
+  });
+  assert.equal(createReplay.status(), 201);
+  assert.deepEqual((await createReplay.json()).data, guide);
+  assert.deepEqual((await (await context.request.get(az)).json()).data, newer);
+  sql(`update app_private.subscriptions set state='expired',current_end=now()-interval '1 hour' where property_id='${property}';`);
+  assert.equal((await context.request.get(listUrl)).status(), 200);
+  assert.equal((await context.request.get(az)).status(), 200);
+  assert.equal((await context.request.put(az, { headers: { Origin: base, "Idempotency-Key": randomUUID() },
+    data: { expected_version: newer.version, title: "Expired", blocks: newer.blocks },
+  })).status(), 403);
   assert.equal(sql(`select count(*) from app_private.guide_versions where guide_id='${guide.id}' and published_at is not null;`), "0");
   assert.deepEqual(outgoing, []);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);

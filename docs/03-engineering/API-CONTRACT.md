@@ -100,7 +100,7 @@ Draft guide blokları media_id saxlayır; public/scoped oxuma cavabları Rendere
 
 Panelin `/properties/{id}/public-preview` səhifəsi ictimai təqdimatın dəyişiklik etməyən önbaxışıdır. Şəxsi kontekst və foto GET-ləri aktiv sessiya, cari ev üzvlüyü və aktiv entitlement yoxlayır. Gallery yalnız eyni evə aid, serverdə təsdiqli `public_property` şəkillərini göstərir. Önizləmə DTO-su `PublicProperty` allowlist-inə uyğun qurulur, foto URL-i panelin öz origin-indəki qorunan proxy-yə gedir. Storage bucket/açarı, dəqiq ünvan, sahib və qonaq sahələri cavaba daxil edilmir. Təsvir və qaydalarda aşkarlanan telefon/email gizlədilir, istifadəçiyə media və mətn üçün məxfilik xəbərdarlığı verilir.
 
-Panel AZ/RU/EN locale üzrə ən son qaralamanı və ya mövcud dərc edilmiş versiyanı açır. İlk dəfə yaradılacaq locale üçün `expected_version=0` göndərilir. Guide yaradılarkən primary locale versiya 1 ilə boş draft alır. Mövcud draft hər uğurlu yeniləmədə növbəti versiyaya keçir. Dərc edilmiş sətir dəyişmir, ona edilən redaktə yeni draft olur. Xarici video üçün yalnız D52 allowlist-i keçərlidir.
+Panel AZ/RU/EN locale üzrə ən son qaralamanı və ya mövcud dərc edilmiş versiyanı açır. İlk dəfə yaradılacaq locale üçün `expected_version=0` göndərilir. Guide yaradılarkən primary locale versiya 1 ilə boş draft alır. Mövcud draft hər uğurlu yeniləmədə növbəti versiyaya keçir. Dərc edilmiş sətir dəyişmir, ona edilən redaktə yeni draft olur. Xarici video üçün yalnız D52 allowlist-i keçərlidir. Təlimat yaratma və locale save aktiv səlahiyyətlə `Idempotency-Key` qəbul edir. Eyni actor və əməliyyat üçün eyni açar/payload 24 saat ərzində ilkin server DTO-sunu qaytarır, sonrakı qaralama yeniləməsini yenidən yazmır. Müddəti bitmiş evin təlimat və locale GET-ləri cari ev icazəsi ilə oxuna bilər.
 
 ## Xəta davranışı
 
@@ -202,6 +202,7 @@ Panel AZ/RU/EN locale üzrə ən son qaralamanı və ya mövcud dərc edilmiş v
 | PATCH /guides/{id} | updateGuide | guide.manage / active | GuidePatch → Guide |
 | GET /guides/{id}/locales/{locale} | getGuideLocale | guide.read / read_only | — → GuideLocale |
 | PUT /guides/{id}/locales/{locale} | saveGuideLocale | guide.manage / active | GuideLocaleInput → GuideLocale |
+| GET /guides/{id}/media-options | listGuideDraftMedia | guide.manage / active | — → GuideDraftMediaPage |
 | POST /guides/{id}/publish | publishGuideLocale | guide.manage / active | GuidePublishInput → GuideLocale |
 | POST /guides/{id}/qr | exportGuideQR | guide.read / read_only | EmptyInput → QRResult |
 | GET /properties/{id}/public-settings | getPublicSettings | owner / read_only | — → PublicSettings |
