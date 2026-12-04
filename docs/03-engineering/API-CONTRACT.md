@@ -74,6 +74,8 @@ rent_receipt, rent_refund, deposit_receipt, deposit_return, deposit_to_rent/depo
 
 `GET /expenses` aktiv sessiya və seçilən ev üçün `finance.read` tələb edir. Bir neçə evə bölünən qeyd yalnız bütün paylar üçün həmin icazə varsa qaytarılır. Müddəti bitən abunə oxumağa mane olmur. Sıra xərc tarixi və ID üzrə azalandır. Növbəti səhifə üçün serverin verdiyi `next_cursor` dəyişdirilmədən istifadə olunur. Ödənilən məbləğ faktiki ödəniş qeydlərindən, çek ID-ləri isə doğrulanmış media bağlılığından gəlir.
 
+`approveExpense` və `rejectExpense` yalnız `proposed` xərci dəyişir və bütün paylar üzrə `finance.manage` və aktiv sınaq/abunə tələb edir. Eyni aktor/açar/məlumat təkrarı cari xərc DTO-sunu qaytarır. Yeni sorğuda köhnə versiya və ya son vəziyyət 409 verir. Rədd səbəbi auditin reason sahəsində saxlanılır. Bu əməliyyatlar ödəniş qeydi yaratmır.
+
 ### İnventar
 
 Snapshot otaq/əşya siyahısının həmin andakı dəyişməz nüsxəsidir. Verən/alan ayrı submission-dır. saveAnswers yalnız öz tərəfinin draft-ını versiya ilə dəyişir. complete bütün otaqların explicit ok/problems/unable cavabını yoxlayır; tamamlanmış cavabı overwrite etmir. Correction yeni revision yaradır. Fayllar həmin tokenin property/event tərəfinə bağlıdır.

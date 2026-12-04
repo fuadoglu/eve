@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { formatAznMinor } from "../reservations/reservation-contract.ts";
-import { expenseCategoryLabels } from "./expense-entry-contract.ts";
+import { ExpenseDecisionActions } from "./expense-decision.tsx";
+import { expenseCategoryLabels, parseExpensePropertyOption } from "./expense-entry-contract.ts";
 import { parseExpenseListQuery, parseExpensePage, type ExpensePage } from "./expense-list-contract.ts";
 import styles from "./expense-entry.module.css";
 
@@ -12,11 +13,12 @@ const paymentLabels = { unpaid: "Ödənilməyib", partial: "Qismən ödənilib",
 
 type State =
   | { kind: "loading" | "login" | "forbidden" | "invalid" | "error" }
-  | { kind: "ready"; page: ExpensePage };
+  | { kind: "ready"; page: ExpensePage; writable: Set<string> };
 
 export function ExpenseHistory({ propertyId, cursor }: { propertyId: string; cursor?: string }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -34,7 +36,20 @@ export function ExpenseHistory({ propertyId, cursor }: { propertyId: string; cur
         const body: { data?: unknown } = await response.json();
         const page = parseExpensePage(body.data, query);
         if (!page) throw new Error("invalid_expense_list");
-        if (!controller.signal.aborted) setState({ kind: "ready", page });
+        const writable = new Set<string>();
+        if (page.items.some(({ approval }) => approval === "proposed")) {
+          try {
+            const options = await fetch("/properties/expenses/options", { signal: controller.signal, cache: "no-store" });
+            if (options.ok) {
+              const data: { properties?: unknown } = await options.json();
+              if (Array.isArray(data.properties)) for (const row of data.properties) {
+                const option = parseExpensePropertyOption(row);
+                if (option?.can_approve) writable.add(option.id);
+              }
+            }
+          } catch { /* The read-only list stays available. */ }
+        }
+        if (!controller.signal.aborted) setState({ kind: "ready", page, writable });
       } catch {
         if (!controller.signal.aborted) setState({ kind: "error" });
       }
@@ -59,6 +74,7 @@ export function ExpenseHistory({ propertyId, cursor }: { propertyId: string; cur
   if (state.kind !== "ready") return null;
 
   return <section aria-label="Ev üzrə xərclər">
+    {notice && <p role="status">{notice}</p>}
     {!state.page.items.length ? <p>Bu səhifədə xərc qeydi yoxdur.</p>
       : <ul role="list" className={styles.history}>
         {state.page.items.map((expense) => <li key={expense.id}>
@@ -70,6 +86,17 @@ export function ExpenseHistory({ propertyId, cursor }: { propertyId: string; cur
           <p>{approvalLabels[expense.approval]} · {paymentLabels[expense.payment_status]}</p>
           {expense.paid_minor > 0 && <p>Ödənilən: {formatAznMinor(expense.paid_minor)}</p>}
           {expense.note && <p>{expense.note}</p>}
+          {expense.approval === "proposed" && expense.allocations.every(({ property_id }) => state.writable.has(property_id))
+            && <ExpenseDecisionActions expense={expense} onDecision={(updated) => {
+              setState((current) => current.kind === "ready" ? { ...current, page: {
+                ...current.page, items: current.page.items.map((item) => item.id === updated.id ? updated : item),
+              } } : current);
+              setNotice(updated.approval === "approved" ? "Xərc təsdiqləndi." : "Xərc rədd edildi.");
+            }} onRefresh={() => {
+              setNotice("");
+              setState({ kind: "loading" });
+              setAttempt((value) => value + 1);
+            }} />}
         </li>)}
       </ul>}
     <nav aria-label="Xərc siyahısı səhifələri" className={styles.pages}>

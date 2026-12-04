@@ -447,6 +447,26 @@ try {
     [propertyId]: 501, [lostProperty.id]: 500,
   });
   await page.getByRole("status").getByText("Ödəniş qeydə alınmayıb.", { exact: false }).waitFor();
+  const pendingApproveId = randomUUID();
+  const pendingRejectId = randomUUID();
+  const { data: dailyActor, error: dailyError } = await admin.auth.admin.createUser({
+    email: `eve-daily-${suffix}@example.test`, password, email_confirm: true,
+  });
+  assert.ok(!dailyError && dailyActor.user, "synthetic daily actor setup failed");
+  const pendingFixture = spawnSync("docker", ["exec", "-i", "supabase_db_eve", "psql", "-U", "supabase_admin", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-q"], {
+    input: `begin;
+      insert into app_private.property_memberships (owner_account_id,property_id,user_id,permission,granted_by)
+        values ('${ownerAccountId}','${propertyId}','${dailyActor.user.id}','daily','${createdUser.user.id}');
+      insert into app_private.expenses (id,owner_account_id,category,total_minor,expense_date,submitted_by) values
+        ('${pendingApproveId}','${ownerAccountId}','repair',2000,current_date,'${dailyActor.user.id}'),
+        ('${pendingRejectId}','${ownerAccountId}','purchase',3000,current_date,'${dailyActor.user.id}');
+      insert into app_private.expense_allocations(owner_account_id,property_id,expense_id,amount_minor) values
+        ('${ownerAccountId}','${propertyId}','${pendingApproveId}',2000),('${ownerAccountId}','${propertyId}','${pendingRejectId}',3000);
+      commit;`,
+    stdio: ["pipe", "ignore", "pipe"],
+  });
+  assert.equal(pendingFixture.status, 0, "pending expense fixture failed");
+
   const guestExpenseHistory = await fetch(`${baseUrl}/api/v1/expenses?property_id=${propertyId}`);
   assert.equal(guestExpenseHistory.status, 401);
   assert.equal(guestExpenseHistory.headers.get("cache-control"), "private, no-store");
@@ -456,11 +476,29 @@ try {
   const expensePageResponse = await expensePageWait;
   assert.equal(expensePageResponse.status(), 200);
   const { data: expensePage } = await expensePageResponse.json();
-  assert.deepEqual(expensePage.items.map(({ id }) => id), [expense.id]);
+  assert.deepEqual(new Set(expensePage.items.map(({ id }) => id)), new Set([expense.id, pendingApproveId, pendingRejectId]));
   await page.getByText("Təsdiqlənib · Ödənilməyib", { exact: true }).waitFor();
   await page.getByText("Bu evin payı:", { exact: false }).waitFor();
 
-  console.log("PASS expense browser E2E: session-required property options, same-owner split, draft exclusion, invalid total, lost response replay and approved unpaid acknowledgement");
+  const approveCard = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Təmir", exact: true }) });
+  const approveWait = page.waitForResponse(`${baseUrl}/api/v1/expenses/${pendingApproveId}/approve`);
+  await approveCard.getByRole("button", { name: "Təsdiqlə", exact: true }).click();
+  const approval = await approveWait;
+  assert.equal(approval.status(), 200);
+  assert.equal((await approval.json()).data.payment_status, "unpaid");
+  await approveCard.getByText("Təsdiqlənib · Ödənilməyib", { exact: true }).waitFor();
+
+  const rejectCard = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Alış", exact: true }) });
+  await rejectCard.getByRole("button", { name: "Rədd et", exact: true }).click();
+  await rejectCard.getByRole("textbox", { name: "Rədd səbəbi" }).fill("Təkrar qeyd");
+  const rejectWait = page.waitForResponse(`${baseUrl}/api/v1/expenses/${pendingRejectId}/reject`);
+  await rejectCard.getByRole("button", { name: "Rəddi təsdiqlə", exact: true }).click();
+  const rejection = await rejectWait;
+  assert.equal(rejection.status(), 200);
+  assert.equal((await rejection.json()).data.approval, "rejected");
+  await rejectCard.getByText("Rədd edilib · Ödənilməyib", { exact: true }).waitFor();
+
+  console.log("PASS expense browser E2E: session-required property options, same-owner split, draft exclusion, invalid total, lost response replay, approval and rejection without payment");
 
   console.log("PASS reservation + calendar browser E2E: authenticated context, mobile offline guard, rent/debt/overpayment/refund limit, balance refresh, idempotency/occupancy conflict, DB-backed calendar agenda/month, keyboard/accessibility/axe and 320/360/390/430px viewport targets; synthetic local Supabase");
   await context.close();

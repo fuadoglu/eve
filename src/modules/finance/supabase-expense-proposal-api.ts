@@ -25,6 +25,15 @@ export async function listExpenses(query: ExpenseListQuery): Promise<unknown> {
   });
 }
 
+export async function decideExpense(
+  id: string, version: number, decision: "approved" | "rejected", reason: string | null, key: string,
+): Promise<unknown> {
+  const client = await getActiveClient();
+  return rpc(client, "decide_expense", {
+    p_expense_id: id, p_expected_version: version, p_decision: decision, p_reason: reason, p_idempotency_key: key,
+  });
+}
+
 export async function listExpensePropertyOptions(): Promise<ExpensePropertyOption[]> {
   const client = await getActiveClient();
   const properties: ExpensePropertyOption[] = [];
