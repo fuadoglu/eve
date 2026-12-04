@@ -176,7 +176,7 @@ do $$ begin
   exception when no_data_found then null; end;
 end $$;
 
--- Expired entitlement blocks draft access despite a still-valid membership.
+-- Expired entitlement leaves reads available and blocks writes.
 reset role;
 update app_private.subscriptions set state='expired',current_end=now()-interval '1 day'
 where property_id='a0231300-0000-4000-8000-000000000001';
@@ -194,5 +194,22 @@ do $$ begin
       jsonb_build_object('expected_version',3,'title','x','blocks',jsonb_build_array(jsonb_build_object('id','a0231500-0000-4000-8000-000000000013','kind','text','text','x'))),'guide-expired-save-0001');
     raise exception 'expired entitlement accepted guide write';
   exception when insufficient_privilege then null; end;
+end $$;
+-- Revocation hides the guide and invalidates replay of a previously authorized save.
+reset role;
+update app_private.subscriptions set state='trialing',current_end=now()+interval '7 days'
+where property_id='a0231300-0000-4000-8000-000000000001';
+update app_private.property_memberships set revoked_at=clock_timestamp()
+where property_id='a0231300-0000-4000-8000-000000000001'
+  and user_id='a0231000-0000-4000-8000-000000000002';
+set local role authenticated;
+do $$ begin
+  begin
+    perform api.save_guide_locale(current_setting('eve.test.guide_id')::uuid,'en',
+      jsonb_build_object('expected_version',0,'title','Welcome',
+        'blocks',jsonb_build_array(jsonb_build_object('id','a0231500-0000-4000-8000-000000000008',
+          'kind','warning','text','Keep the door closed'))),'guide-save-key-00011');
+    raise exception 'revoked manager received the cached guide save';
+  exception when no_data_found then null; end;
 end $$;
 rollback;
