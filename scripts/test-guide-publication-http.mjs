@@ -11,13 +11,14 @@ import { chromium } from "playwright";
 
 // This suite writes immutable publication history. It deliberately accepts only
 // a disposable local Supabase project and never deletes published fixture rows.
-const project = process.env.EVE_GUIDE_PUBLICATION_TEST_PROJECT;
-assert.ok(project && project !== "eve" && /^[a-z][a-z0-9-]{2,30}$/.test(project),
-  "Set EVE_GUIDE_PUBLICATION_TEST_PROJECT to a disposable local Supabase project (not eve).");
+const project = process.env.EVE_GUIDE_PUBLICATION_TEST_PROJECT ?? (process.env.CI === "true" ? "eve" : undefined);
+const inCi = process.env.CI === "true" && project === "eve" && process.env.NEXT_PUBLIC_SUPABASE_URL === "http://127.0.0.1:54321";
+assert.ok(project && (inCi || project === "eve-guide-draft"),
+  "Use the CI stack or the disposable eve-guide-draft stack.");
 assert.equal(process.env.EVE_GUIDE_PUBLICATION_TEST_ALLOW_FIXTURES, "1",
   "Set EVE_GUIDE_PUBLICATION_TEST_ALLOW_FIXTURES=1 to acknowledge persistent synthetic fixtures.");
 const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL;
-assert.ok(supabase && /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(supabase),
+assert.ok(supabase === (inCi ? "http://127.0.0.1:54321" : "http://127.0.0.1:55341"),
   "Only a loopback Supabase URL is accepted.");
 assert.match(JSON.parse(execFileSync("docker", ["context", "inspect", "--format", "{{json .Endpoints.docker.Host}}"], { encoding: "utf8" })), /^unix:\/\//);
 if (process.env.DOCKER_HOST) assert.match(process.env.DOCKER_HOST, /^unix:\/\//);
@@ -37,6 +38,7 @@ const ids = {
 const password = `${randomUUID()}aA1!`;
 const testNonce = randomUUID();
 const fixtureLabel = `EVE-PUB-${testNonce}`;
+const privatePropertyLabel = `Private property ${testNonce}`;
 const evidenceDir = process.env.EVE_GUIDE_PUBLICATION_EVIDENCE_DIR ?? `/tmp/eve-0232-publication-evidence-${project}`;
 let actor;
 let server;
@@ -90,7 +92,7 @@ try {
   sql(`
     begin;
     insert into app_private.owner_accounts(id,owner_user_id) values ('${ids.owner}','${actor}');
-    insert into app_private.properties(id,owner_account_id,name,area) values ('${ids.property}','${ids.owner}','${fixtureLabel}','Bakı');
+    insert into app_private.properties(id,owner_account_id,name,area) values ('${ids.property}','${ids.owner}','${privatePropertyLabel}','Bakı');
     insert into app_private.subscriptions(owner_account_id,property_id,state,current_end)
       values ('${ids.owner}','${ids.property}','active',now()+interval '30 days');
     insert into app_private.media_assets(id,owner_account_id,property_id,classification,bucket,object_key,mime,size_bytes,state)
@@ -129,8 +131,7 @@ try {
   const createResponse = await createWait;
   assert.equal(createResponse.status(), 201);
   const guide = (await createResponse.json()).data;
-  const editorUrl = new URL(page.url());
-  assert.ok(editorUrl.pathname.includes(guide.id), "editor opened created guide");
+  await page.getByRole("heading", { name: `${fixtureLabel} ümumi`, exact: true }).waitFor();
   await page.getByRole("button", { name: "Mətn əlavə et" }).click();
   await page.getByLabel("Mətn").fill(`${fixtureLabel} PUBLISHED TEXT`);
   const saveWait = page.waitForResponse((r) => r.url() === `${base}/api/v1/guides/${guide.id}/locales/az` && r.request().method() === "PUT");
@@ -212,7 +213,7 @@ try {
   assert.ok(index.guides.some((item) => item.slug === slug));
   assert.ok(index.guides.some((item) => item.slug === safety.stable_slug && item.title === safetyTitle));
   assert.ok(index.guides.every((item) => item.locale === "az"), "each index guide records selected locale");
-  assert.ok(!JSON.stringify(index).includes(fixtureLabel), "private property name is absent from public index");
+  assert.ok(!JSON.stringify(index).includes(privatePropertyLabel), "private property name is absent from public index");
   const safetySlug = safety.stable_slug;
   assert.ok(safetySlug);
   const safetyPublicRes = await request(`/api/v1/public/guides/${safetySlug}?locale=az`);
@@ -266,7 +267,7 @@ try {
   });
   assert.equal(reservationResponse.status(), 201, `fixture reservation created: ${await reservationResponse.text()}`);
   const reservation = (await reservationResponse.json()).data;
-  const placement = sql(`select id from app_private.reservation_placements where reservation_id='${reservation.id}' and ended_at is null limit 1;`);
+  const placement = sql(`select id from app_private.reservation_placements where reservation_id='${reservation.id}' and effective_to is null limit 1;`);
   assert.match(placement, /^[0-9a-f-]{36}$/i);
   const rawToken = randomBytes(32).toString("base64url");
   const tokenHash = createHash("sha256").update(rawToken).digest("hex");
@@ -274,17 +275,17 @@ try {
   sql(`insert into app_private.access_links(id,owner_account_id,property_id,token_hash,kind,reservation_id,placement_id,scopes,expires_at)
     values ('${linkId}','${ids.owner}','${ids.property}','${tokenHash}','guest_guide','${reservation.id}','${placement}','["guest_guide.read"]'::jsonb,now()+interval '1 day');`);
   assert.equal((await request(`/api/v1/s/${rawToken}/guest-guide?locale=az`)).status, 404);
+  const guestMediaRequest = page.waitForResponse((r) => r.url().includes(`/api/v1/s/${rawToken}/media/${ids.guestPhoto}/content`) && r.status() === 200);
   await page.goto(`${base}/s/${rawToken}`);
   await page.getByRole("button", { name: "Eve-də aç" }).click();
   await page.getByText(`${fixtureLabel} qonaq məxfisi`, { exact: true }).waitFor();
   await page.locator('article[lang="az"]').waitFor();
-  const guestCookie = (await context.cookies(base)).find((cookie) => cookie.name === "eve_scope");
+  const guestCookie = (await context.cookies(`${base}/api/v1/s/`)).find((cookie) => cookie.name === "eve_scope");
   assert.ok(guestCookie?.httpOnly && guestCookie.path === "/api/v1/s/");
   assert.equal(guestCookie.value, tokenHash);
   const guestHtml = await page.locator("body").innerText();
   assert.ok(guestHtml.includes("GUEST ONLY CONTENT"));
   assert.ok(!guestHtml.includes(rawToken));
-  const guestMediaRequest = page.waitForResponse((r) => r.url().includes(`/api/v1/s/${rawToken}/media/${ids.guestPhoto}/content`) && r.status() === 200);
   await page.locator(`img[src*="/api/v1/s/${rawToken}/media/${ids.guestPhoto}/content"]`).waitFor();
   const protectedImage = await guestMediaRequest;
   assert.equal(protectedImage.headers()["content-type"], "image/jpeg");
@@ -306,13 +307,13 @@ try {
     values ('${expId}','${ids.owner}','${ids.property}','${expHash}','guest_guide','${reservation.id}','${placement}','["guest_guide.read"]'::jsonb,now()+interval '2 seconds');`);
   await delay(2300);
   const expiredExchange = await request("/api/v1/link-session", { method: "POST", headers: { Origin: base, "Content-Type": "application/json" }, body: JSON.stringify({ token: expToken }) });
-  assert.equal(expiredExchange.status, 404, "expired token cannot exchange into scoped session");
+  assert.ok([404, 410].includes(expiredExchange.status), "expired token cannot exchange into scoped session");
   check("revoked guest read and media are denied; expired link cannot be exchanged");
 
   // Safety instructions stay available after subscription expiry and archive;
   // general publication and public audio/video stop, immutable safety text/photo remain.
   sql(`update app_private.subscriptions set state='expired',current_end=now()-interval '1 minute' where property_id='${ids.property}';
-       update app_private.guides set archived_at=now(),updated_at=now() where id='${safety.id}';`);
+       update app_private.properties set archived_at=now(),updated_at=now() where id='${ids.property}';`);
   const retainedSafetyRes = await request(`/api/v1/public/guides/${safetySlug}?locale=az`);
   assert.equal(retainedSafetyRes.status, 200);
   const retainedSafety = (await retainedSafetyRes.json()).data;

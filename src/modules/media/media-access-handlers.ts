@@ -40,8 +40,8 @@ export async function handleScopedMediaAccess(request: Request, token: string, m
   } catch (error) { return mapError(error); }
 }
 
-export async function handleLinkSession(request: Request, exchange: ExchangeToken): Promise<Response> {
-  const body = await parseTokenBody(request);
+export async function handleLinkSession(request: Request, exchange: ExchangeToken, appUrl: URL): Promise<Response> {
+  const body = await parseTokenBody(request, appUrl);
   if (!body.ok) return errorResponse(body.status, body.status === 403 ? "FORBIDDEN" : "VALIDATION_ERROR");
   try {
     const tokenHash = await hashScopedLinkToken(body.token);
@@ -50,7 +50,7 @@ export async function handleLinkSession(request: Request, exchange: ExchangeToke
     const expiryMs = Date.parse(link.expires_at);
     if (!Number.isFinite(expiryMs) || expiryMs <= now) throw new MediaAccessNotFoundError();
     const maxAge = Math.max(1, Math.floor((expiryMs - now) / 1000));
-    const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
+    const secure = appUrl.protocol === "https:" ? "; Secure" : "";
     const headers = privateHeaders();
     // The cookie contains only a hash; the raw bearer must not reappear in a
     // Set-Cookie path. Each scoped route compares this hash with its token.
@@ -139,11 +139,10 @@ export function streamAuthorizedMedia(source: MediaAccessSource, upstream: Respo
   return new Response(body, { status: 200, headers });
 }
 
-async function parseTokenBody(request: Request): Promise<{ ok: true; token: string } | { ok: false; status: 400 | 403 | 422 }> {
-  const origin = request.headers.get("origin");
-  if (!origin) return { ok: false, status: 403 };
-  try { if (new URL(origin).origin !== new URL(request.url).origin) return { ok: false, status: 403 }; }
-  catch { return { ok: false, status: 403 }; }
+async function parseTokenBody(request: Request, appUrl: URL): Promise<{ ok: true; token: string } | { ok: false; status: 400 | 403 | 422 }> {
+  if (request.headers.get("origin") !== appUrl.origin || request.headers.get("host") !== appUrl.host) {
+    return { ok: false, status: 403 };
+  }
   if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") return { ok: false, status: 400 };
   let value: unknown;
   try { value = await request.json(); } catch { return { ok: false, status: 400 }; }

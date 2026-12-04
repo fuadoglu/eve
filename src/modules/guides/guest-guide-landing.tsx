@@ -70,7 +70,7 @@ export function GuestGuideLanding({ token }: { token: string }) {
       {guide.supported_locales.map((language) => <option key={language} value={language}>{languages[language]}</option>)}
     </select></label>}
     {guide.guides.length === 0 && <p>Bu keçid üçün dərc olunmuş təlimat yoxdur.</p>}
-    {guide.guides.map((item, index) => <article key={index} lang={guide.locale}>
+    {guide.guides.map((item, index) => <article key={index} lang={item.locale}>
       <h3>{item.title}</h3>
       {item.blocks.map((block) => {
         if (block.kind === "text") return <p key={block.id} style={{ whiteSpace: "pre-wrap" }}>{block.text}</p>;

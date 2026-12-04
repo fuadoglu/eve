@@ -49,7 +49,7 @@ test("public guide parser returns only exact DTO and derives same-origin media U
 
 test("guide index allowlist excludes private guide classes and extra fields", () => {
   const index = { property_label: "Nümunə ev", guides: [
-    { slug, title: "Təhlükəsizlik", classification: "safety_public" },
+    { slug, title: "Təhlükəsizlik", locale: "az", classification: "safety_public" },
   ] };
   assert.deepEqual(parsePublicGuideIndex(index), index);
   assert.equal(parsePublicGuideIndex({ ...index, property_id: "private-property-id" }), null);
@@ -68,8 +68,8 @@ test("guide HTML escapes user text and waits for explicit video navigation", () 
   assert.match(html, /target="_blank" rel="noopener noreferrer"/);
   assert.doesNotMatch(html, /<script|<iframe|autoplay|youtube\.com\/embed/);
   const indexHtml = renderPublicGuideIndex({ property_label: "Nümunə ev", guides: [
-    { slug, title: "Təhlükəsizlik", classification: "safety_public" },
+    { slug, title: "Təhlükəsizlik", locale: "az", classification: "safety_public" },
   ] }, "en");
-  assert.match(indexHtml, new RegExp(`/g/${slug}\\?locale=en`));
+  assert.match(indexHtml, new RegExp(`/g/${slug}\\?locale=az" lang="az"`));
   assert.match(renderPublicGuideStatus("az", "Yoxdur", "Məzmun yoxdur"), /name="robots"/);
 });

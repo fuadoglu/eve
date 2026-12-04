@@ -92,14 +92,15 @@ test("authenticated access returns a same-origin short-lived proxy only after ac
 
 test("link exchange is same-origin, accepts only the token field and sets a scoped HttpOnly cookie with no-store", async () => {
   let hash = "";
-  const request = new Request("https://eve.example/api/v1/link-session", {
-    method: "POST", headers: { origin: "https://eve.example", "content-type": "application/json" },
+  const appUrl = new URL("https://eve.example");
+  const request = new Request("https://localhost/api/v1/link-session", {
+    method: "POST", headers: { origin: appUrl.origin, host: appUrl.host, "content-type": "application/json" },
     body: JSON.stringify({ token }),
   });
   const response = await handleLinkSession(request, async (value) => {
     hash = value;
     return { resource_type: "task", expires_at: new Date(Date.now() + 60_000).toISOString() };
-  });
+  }, appUrl);
   assert.equal(hash, await hashScopedLinkToken(token));
   assert.equal(response.status, 200);
   assert.match(response.headers.get("set-cookie") ?? "", /HttpOnly; SameSite=Strict; Secure/);
@@ -109,8 +110,8 @@ test("link exchange is same-origin, accepts only the token field and sets a scop
   assert.doesNotMatch(await response.text(), new RegExp(token));
 
   const denied = await handleLinkSession(new Request("https://eve.example/api/v1/link-session", {
-    method: "POST", headers: { origin: "https://attacker.example", "content-type": "application/json" }, body: JSON.stringify({ token }),
-  }), async () => { throw new Error("must_not_call"); });
+    method: "POST", headers: { origin: "https://attacker.example", host: appUrl.host, "content-type": "application/json" }, body: JSON.stringify({ token }),
+  }), async () => { throw new Error("must_not_call"); }, appUrl);
   assert.equal(denied.status, 403);
 });
 

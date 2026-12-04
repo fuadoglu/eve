@@ -42,7 +42,7 @@ export type PublicGuide = {
 
 export type PublicGuideIndex = {
   property_label: string;
-  guides: { slug: string; title: string; classification: "general_public" | "safety_public" }[];
+  guides: { slug: string; title: string; locale: GuideLocale; classification: "general_public" | "safety_public" }[];
 };
 
 export class PublicGuideUnavailableError extends Error {}
@@ -65,7 +65,7 @@ export async function getPublicGuide(slug: string, locale: GuideLocale | null): 
 }
 
 export async function getPublicGuideIndex(slug: string, locale: GuideLocale | null = null): Promise<PublicGuideIndex | null> {
-  if (!isPublicGuideSlug(slug)) return null;
+  if (!/^[A-Za-z0-9_-]{32}$/.test(slug)) return null;
   const value = await readRpc("read_public_guide_index", { p_slug: slug, p_locale: locale });
   if (value === null) return null;
   const index = parsePublicGuideIndex(value);
@@ -126,7 +126,7 @@ export async function fetchPublicGuideMedia(source: MediaAccessSource): Promise<
 }
 
 export function parsePublicGuide(value: unknown, expectedSlug: string): PublicGuide | null {
-  const version = isRecord(value) ? integer(value.version, 1, Number.MAX_SAFE_INTEGER) : null;
+  const version = isRecord(value) ? integer(value.version, 1, 2147483647) : null;
   if (!isRecord(value) || !onlyKeys(value, ["slug", "title", "classification", "locale", "supported_locales", "blocks", "version"])
       || value.slug !== expectedSlug || !isPublicGuideSlug(value.slug)
       || !text(value.title, 160) || !value.title.trim()
@@ -151,12 +151,12 @@ export function parsePublicGuideIndex(value: unknown): PublicGuideIndex | null {
   const guides: PublicGuideIndex["guides"] = [];
   const slugs = new Set<string>();
   for (const item of value.guides) {
-    if (!isRecord(item) || !onlyKeys(item, ["slug", "title", "classification"])
-        || !isPublicGuideSlug(item.slug) || !text(item.title, 160) || !item.title.trim()
+    if (!isRecord(item) || !onlyKeys(item, ["slug", "title", "locale", "classification"])
+        || !isPublicGuideSlug(item.slug) || !isGuideLocale(item.locale) || !text(item.title, 160) || !item.title.trim()
         || typeof item.classification !== "string" || !GUIDE_CLASSIFICATIONS.has(item.classification)
         || slugs.has(item.slug)) return null;
     slugs.add(item.slug);
-    guides.push({ slug: item.slug, title: item.title, classification: item.classification as PublicGuideIndex["guides"][number]["classification"] });
+    guides.push({ slug: item.slug, title: item.title, locale: item.locale, classification: item.classification as PublicGuideIndex["guides"][number]["classification"] });
   }
   return { property_label: value.property_label, guides };
 }

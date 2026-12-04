@@ -1,4 +1,4 @@
--- EVE-006.2 catalog guard: all 56 private tables remain FORCE RLS.
+-- EVE-006.2 catalog guard: all 57 private tables remain FORCE RLS.
 -- Only the reviewed scoped RPC allowlists have executor grants; all other tables deny.
 do $$
 declare
@@ -8,7 +8,7 @@ begin
   select count(*) into table_count
   from pg_class c join pg_namespace n on n.oid=c.relnamespace
   where n.nspname='app_private' and c.relkind='r';
-  if table_count <> 56 then
+  if table_count <> 57 then
     raise exception 'private table inventory changed: %',table_count;
   end if;
 
@@ -27,9 +27,9 @@ begin
       or has_table_privilege('app_executor',c.oid,'UPDATE') is distinct from
         (c.relname in ('manager_invites','property_memberships','idempotency_keys','tasks','access_links','media_assets','link_session_rate_limits','reservations','reservation_placements','occupancy','realtor_accounts','import_jobs','outbox','guides','guide_versions'))
       or has_table_privilege('app_executor',c.oid,'INSERT') is distinct from
-        (c.relname in ('public_pages','owner_accounts','properties','trial_claims','subscriptions','rooms','inventory_items','media_bindings','media_assets','manager_invites','invite_properties','property_memberships','manager_invite_accept_context','reservations','reservation_placements','occupancy','rent_entries','realtor_accounts','realtor_settlements','outbox','audit_events','idempotency_keys','task_transition_events','task_transition_media','link_session_rate_limits','tasks','access_links','reservation_attribution_transfers','inspection_days','inspection_events','expenses','expense_allocations','expense_payments','recurring_expenses','import_jobs','import_rows','guides','guide_versions'))
+        (c.relname in ('guide_public_indexes','public_pages','owner_accounts','properties','trial_claims','subscriptions','rooms','inventory_items','media_bindings','media_assets','manager_invites','invite_properties','property_memberships','manager_invite_accept_context','reservations','reservation_placements','occupancy','rent_entries','realtor_accounts','realtor_settlements','outbox','audit_events','idempotency_keys','task_transition_events','task_transition_media','link_session_rate_limits','tasks','access_links','reservation_attribution_transfers','inspection_days','inspection_events','expenses','expense_allocations','expense_payments','recurring_expenses','import_jobs','import_rows','guides','guide_versions'))
       or has_table_privilege('app_executor',c.oid,'SELECT') is distinct from
-        (c.relname in ('profiles','owner_accounts','properties','occupancy',
+        (c.relname in ('guide_public_indexes','profiles','owner_accounts','properties','occupancy',
           'property_memberships','reservations','reservation_placements',
           'manual_blocks','contacts','contact_properties','rent_entries','subscriptions','rooms','inventory_items','media_assets','media_bindings','idempotency_keys',
           'manager_invites','invite_properties','tasks','access_links','inspection_submissions',
@@ -189,6 +189,13 @@ begin
     raise exception 'finance reader policies missing or mis-scoped';
   end if;
 
+  if (select count(*) from pg_policy
+      where polrelid='app_private.guide_public_indexes'::regclass
+        and polname='guide_public_indexes_executor' and polcmd='*'
+        and polroles=array['app_executor'::regrole::oid]) <> 1 then
+    raise exception 'guide public index executor policy missing or mis-scoped';
+  end if;
+
   -- Read policies are explicitly allowlisted by table and role.
   select count(*) into bad_count
   from (values
@@ -286,7 +293,12 @@ begin
     ('idempotency_keys','guide_idempotency_read'),
     ('idempotency_keys','guide_locale_idempotency_read'),
     ('media_bindings','media_bindings_public_page_read'),
-    ('idempotency_keys','idempotency_keys_public_page_read')
+    ('idempotency_keys','idempotency_keys_public_page_read'),
+    ('idempotency_keys','guide_publish_idempotency_read'),
+    ('subscriptions','guide_public_entitlement_service_read'),
+    ('properties','guide_guest_property_service_read'),
+    ('properties','guide_public_property_state_service_read'),
+    ('media_assets','guide_public_media_service_read')
   ) as expected(table_name,policy_name)
   left join pg_class c on c.relname=expected.table_name
     and c.relnamespace='app_private'::regnamespace
@@ -318,7 +330,7 @@ begin
   select count(*) into table_count
   from pg_policy p join pg_class c on c.oid=p.polrelid
   where c.relnamespace='app_private'::regnamespace;
-  if table_count <> 231 then
+  if table_count <> 239 then
     raise exception 'unexpected private table policies: %',table_count;
   end if;
   if (select count(*) from pg_policy

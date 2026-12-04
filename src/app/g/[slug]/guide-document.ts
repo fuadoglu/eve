@@ -53,7 +53,7 @@ export function renderPublicGuideIndex(index: PublicGuideIndex, locale: GuideLoc
   const words = WORDS[locale];
   return document(locale, index.property_label, `<header><strong>Eve</strong></header><main>
     <h1>${escapeHtml(index.property_label)} · ${escapeHtml(words.guides)}</h1>
-    <ul class="guides">${index.guides.map((guide) => `<li><a href="/g/${encodeURIComponent(guide.slug)}?locale=${locale}">${escapeHtml(guide.title)}</a></li>`).join("")}</ul>
+    <ul class="guides">${index.guides.map((guide) => `<li><a href="/g/${encodeURIComponent(guide.slug)}?locale=${guide.locale}" lang="${guide.locale}">${escapeHtml(guide.title)}</a></li>`).join("")}</ul>
   </main>`);
 }
 

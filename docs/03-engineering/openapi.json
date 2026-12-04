@@ -8676,8 +8676,8 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 80,
-              "minLength": 16,
+              "maxLength": 32,
+              "minLength": 32,
               "pattern": "^[A-Za-z0-9_-]+$"
             }
           },
@@ -14838,7 +14838,7 @@
         "properties": {
           "slug": {
             "type": "string",
-            "maxLength": 100,
+            "maxLength": 80,
             "minLength": 16,
             "pattern": "^[A-Za-z0-9_-]+$"
           },
@@ -14914,7 +14914,7 @@
               "properties": {
                 "slug": {
                   "type": "string",
-                  "maxLength": 100,
+                  "maxLength": 80,
                   "minLength": 16,
                   "pattern": "^[A-Za-z0-9_-]+$"
                 },
@@ -14929,12 +14929,21 @@
                     "general_public",
                     "safety_public"
                   ]
+                },
+                "locale": {
+                  "type": "string",
+                  "enum": [
+                    "az",
+                    "ru",
+                    "en"
+                  ]
                 }
               },
               "required": [
                 "slug",
                 "title",
-                "classification"
+                "classification",
+                "locale"
               ]
             },
             "maxItems": 100
@@ -15009,11 +15018,20 @@
                     "$ref": "#/components/schemas/RenderedGuideBlock"
                   },
                   "maxItems": 50
+                },
+                "locale": {
+                  "type": "string",
+                  "enum": [
+                    "az",
+                    "ru",
+                    "en"
+                  ]
                 }
               },
               "required": [
                 "title",
-                "blocks"
+                "blocks",
+                "locale"
               ]
             },
             "maxItems": 100

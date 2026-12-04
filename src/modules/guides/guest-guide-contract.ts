@@ -1,6 +1,6 @@
 import { isGuideLocale, parseGuideBlock, type GuideBlock, type GuideLocale } from "./guide-contract.ts";
 
-type GuestGuideEntry<Block> = { title: string; blocks: Block[] };
+type GuestGuideEntry<Block> = { title: string; locale: GuideLocale; blocks: Block[] };
 type GuestGuide<Block> = {
   property_label: string;
   reservation_dates: { check_in: string; check_out: string };
@@ -26,14 +26,14 @@ export function parseGuestGuide(value: unknown): GuestGuide<GuideBlock> | null {
 
   const entries: GuestGuideEntry<GuideBlock>[] = [];
   for (const entry of guides) {
-    if (!object(entry) || !label(entry.title) || !Array.isArray(entry.blocks) || entry.blocks.length > 50) return null;
+    if (!object(entry) || !label(entry.title) || !isGuideLocale(entry.locale) || !supported_locales.includes(entry.locale) || !Array.isArray(entry.blocks) || entry.blocks.length > 50) return null;
     const blocks: GuideBlock[] = [];
     for (const input of entry.blocks) {
       const block = parseGuestBlock(input);
       if (!block) return null;
       blocks.push(block);
     }
-    entries.push({ title: entry.title, blocks });
+    entries.push({ title: entry.title, locale: entry.locale, blocks });
   }
   return {
     property_label, locale, supported_locales, guides: entries, expires_at,

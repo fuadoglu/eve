@@ -19,6 +19,11 @@ begin
       'api.get_guide_locale(uuid,text)'::regprocedure,
       'api.list_guide_draft_media(uuid)'::regprocedure,
       'api.get_property_finance_summary(uuid,date,date)'::regprocedure,
+      'api.publish_guide_locale(uuid,jsonb,text)'::regprocedure,
+      'api.read_public_guide(text,text)'::regprocedure,
+      'api.read_public_guide_index(text,text)'::regprocedure,
+      'api.get_public_guide_media_for_server(text,text,uuid)'::regprocedure,
+      'api.read_guest_guide_for_server(text,text)'::regprocedure,
       'api.get_public_page_settings(uuid)'::regprocedure,
       'api.get_public_page_content_context(uuid)'::regprocedure,
       'api.update_public_page_settings(uuid,jsonb,text)'::regprocedure,
@@ -106,6 +111,7 @@ begin
                         'api.create_property_idempotent(text,text,text,text)'::regprocedure,
                         'api.create_guide(jsonb,text)'::regprocedure,
                         'api.save_guide_locale(uuid,text,jsonb,text)'::regprocedure,
+                        'api.publish_guide_locale(uuid,jsonb,text)'::regprocedure,
                         'api.update_public_page_settings(uuid,jsonb,text)'::regprocedure,
                         'api.rotate_public_page_slug(uuid,bigint,text)'::regprocedure,
                         'api.update_public_page_content(uuid,jsonb,text)'::regprocedure,
@@ -150,6 +156,7 @@ begin
                     'api.create_property_idempotent(text,text,text,text)'::regprocedure,
                     'api.create_guide(jsonb,text)'::regprocedure,
                     'api.save_guide_locale(uuid,text,jsonb,text)'::regprocedure,
+                    'api.publish_guide_locale(uuid,jsonb,text)'::regprocedure,
                     'api.update_public_page_settings(uuid,jsonb,text)'::regprocedure,
                     'api.rotate_public_page_slug(uuid,bigint,text)'::regprocedure,
                     'api.update_public_page_content(uuid,jsonb,text)'::regprocedure,
@@ -193,6 +200,10 @@ begin
       or has_function_privilege('anon',p.oid,'EXECUTE')
       or has_function_privilege('service_role',p.oid,'EXECUTE') is distinct from
         (p.oid in ('api.transition_task(uuid,integer,text,text,text,text,uuid[],text)'::regprocedure,
+                   'api.read_public_guide(text,text)'::regprocedure,
+                   'api.read_public_guide_index(text,text)'::regprocedure,
+                   'api.get_public_guide_media_for_server(text,text,uuid)'::regprocedure,
+                   'api.read_guest_guide_for_server(text,text)'::regprocedure,
                    'api.get_published_property_for_server(text,text)'::regprocedure,
                    'api.get_published_property_photo_for_server(text,uuid)'::regprocedure,
                    'api.finalize_media_upload_for_server(uuid,uuid,text,bigint,integer,text,text)'::regprocedure,
@@ -215,6 +226,10 @@ begin
                    'api.retry_outbox(uuid,uuid,text,integer)'::regprocedure))
       or has_function_privilege('authenticated',p.oid,'EXECUTE') is distinct from
         (p.oid not in ('api.create_task_link(uuid,uuid,uuid,text,text,text,timestamptz)'::regprocedure,
+                       'api.read_public_guide(text,text)'::regprocedure,
+                       'api.read_public_guide_index(text,text)'::regprocedure,
+                       'api.get_public_guide_media_for_server(text,text,uuid)'::regprocedure,
+                       'api.read_guest_guide_for_server(text,text)'::regprocedure,
                        'api.get_published_property_for_server(text,text)'::regprocedure,
                        'api.get_published_property_photo_for_server(text,uuid)'::regprocedure,
       'api.revoke_task_link(uuid,uuid,uuid)'::regprocedure,
@@ -241,7 +256,7 @@ begin
   select count(*) into mismatch_count
   from pg_proc p
   where p.pronamespace='api'::regnamespace;
-  if mismatch_count <> 72 then
+  if mismatch_count <> 77 then
     raise exception 'api RPC inventory changed: %', mismatch_count;
   end if;
 

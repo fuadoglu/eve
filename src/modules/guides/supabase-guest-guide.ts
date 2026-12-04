@@ -36,8 +36,9 @@ export async function readGuestGuide(request: Request, token: string): Promise<R
     if (Date.parse(guest.expires_at) <= Date.now()) return failure(410);
 
     const grants = new Map<string, Promise<{ url: string }>>();
-    const guides = await Promise.all(guest.guides.map(async ({ title, blocks }) => ({
+    const guides = await Promise.all(guest.guides.map(async ({ title, locale, blocks }) => ({
       title,
+      locale,
       blocks: await Promise.all(blocks.map(async (block): Promise<RenderedGuestBlock> => {
         if (!("media_id" in block)) return block;
         const { media_id, ...fields } = block;
