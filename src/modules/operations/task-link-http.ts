@@ -46,7 +46,7 @@ export async function handleRevokeTaskLink(request: Request, linkId: string, rev
 }
 
 export async function handleReadScopedTask(request: Request, token: string, read: ReadScopedTask): Promise<Response> {
-  const hash = scopeHash(request, token);
+  const hash = getScopedLinkRequestHash(request, token);
   if (!hash) return fail(404, "NOT_FOUND");
   if (new URL(request.url).search) return fail(400, "VALIDATION_ERROR");
   try { return json(200, parseScopedTask(await read(hash))); }
@@ -55,7 +55,7 @@ export async function handleReadScopedTask(request: Request, token: string, read
 
 export async function handleTransitionScopedTask(request: Request, token: string,
   action: "accept" | "report_done", transition: TransitionScopedTask): Promise<Response> {
-  const hash = scopeHash(request, token);
+  const hash = getScopedLinkRequestHash(request, token);
   if (!hash) return fail(404, "NOT_FOUND");
   const parsed = await parseMutation(request, action === "accept"
     ? ["expected_version", "claimed_name"] : ["expected_version", "claimed_name", "note", "media_ids", "expense_proposal"]);
@@ -100,7 +100,7 @@ async function parseMutation(request: Request, allowed: string[]): Promise<
   return { ok: true, body, key };
 }
 
-function scopeHash(request: Request, token: string): string | null {
+export function getScopedLinkRequestHash(request: Request, token: string): string | null {
   if (!isToken(token)) return null;
   const expected = createHash("sha256").update(token).digest("hex");
   const cookie = (request.headers.get("cookie") ?? "").split(";").map((part) => part.trim())

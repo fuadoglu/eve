@@ -1,12 +1,14 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { GuestGuideLanding } from "@/modules/guides/guest-guide-landing";
 
 type ScopedTask = { task_id: string; property_label: string; title: string; due_at: string;
   state: "open" | "accepted" | "reported_done" | "completed" | "cancelled"; version: number; address?: string | null };
 
 export function ScopedTaskLanding({ token }: { token: string }) {
   const [task, setTask] = useState<ScopedTask | null>(null);
+  const [guestGuide, setGuestGuide] = useState(false);
   const [claimedName, setClaimedName] = useState("");
   const [note, setNote] = useState("");
   const [includeExpense, setIncludeExpense] = useState(false);
@@ -23,6 +25,12 @@ export function ScopedTaskLanding({ token }: { token: string }) {
       const exchange = await fetch("/api/v1/link-session", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token }), cache: "no-store" });
       if (!exchange.ok) { setMessage("Keçid aktiv deyil və ya açılmır."); return; }
+      const link = (await exchange.json()).data;
+      if (link?.resource_type === "guest_guide") {
+        setGuestGuide(true);
+        setMessage("");
+        return;
+      }
       const read = await fetch(`/api/v1/s/${encodeURIComponent(token)}/task`, { cache: "no-store" });
       const payload = await read.json();
       if (!read.ok || !payload?.data) { setMessage("Tapşırıq artıq əlçatan deyil."); return; }
@@ -83,9 +91,9 @@ export function ScopedTaskLanding({ token }: { token: string }) {
     finally { setBusy(false); }
   }
   return <main style={{ maxWidth: 480, margin: "3rem auto", padding: "1.5rem" }}>
-    <h1>Tapşırıq keçidi</h1>
+    <h1>{guestGuide ? "Qonaq təlimatı" : task ? "Tapşırıq keçidi" : "Eve keçidi"}</h1>
     {message && <p role="status">{message}</p>}
-    {!task ? <button type="button" onClick={open} disabled={busy}>Eve-də aç</button> : <>
+    {guestGuide ? <GuestGuideLanding token={token} /> : !task ? <button type="button" onClick={open} disabled={busy}>Eve-də aç</button> : <>
       <p><strong>{task.property_label}</strong></p><h2>{task.title}</h2>
       {task.address && <p>{task.address}</p>}
       <p>Vaxt: {new Date(task.due_at).toLocaleString("az-AZ")}</p>

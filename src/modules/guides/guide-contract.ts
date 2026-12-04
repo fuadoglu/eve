@@ -7,8 +7,10 @@ export type GuideImageBlock = { id: string; kind: "image"; media_id: string; alt
 export type GuideVideoBlock = { id: string; kind: "video"; media_id: string; caption?: string }
   | { id: string; kind: "video"; allowed_external_url: string; caption?: string };
 export type GuideLocaleInput = { expected_version: number; title: string; blocks: GuideBlock[] };
+export type GuidePublishInput = { expected_version: number; locale: GuideLocale; draft_version: number };
 export type GuideLocaleResult = {
   guide_id: string; locale: GuideLocale; title: string; blocks: GuideBlock[]; version: number; published_at?: string | null;
+  guide_version?: number; guide_index_slug?: string | null;
 };
 export type GuideInput = {
   property_id: string; title: string; classification: GuideClassification; default_locale?: GuideLocale;
@@ -16,7 +18,7 @@ export type GuideInput = {
 export type GuideResult = {
   id: string; property_id: string; stable_slug: string; title: string; classification: GuideClassification;
   locales: GuideLocale[]; default_locale: GuideLocale; published_version?: number | null;
-  version: number; created_at: string; updated_at: string;
+  version: number; created_at: string; updated_at: string; guide_index_slug?: string | null;
 };
 export type GuidePage = { items: GuideResult[]; next_cursor: string | null };
 
@@ -29,6 +31,10 @@ const exactKeys = (value: Record<string, unknown>, allowed: readonly string[]) =
 
 export function isGuideUuid(value: unknown): value is string {
   return typeof value === "string" && uuid.test(value);
+}
+
+export function isGuideSlug(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{16,80}$/.test(value);
 }
 
 export function isGuideLocale(value: unknown): value is GuideLocale {
@@ -97,6 +103,19 @@ export function parseGuideInput(value: unknown): GuideInput | null {
     ...(isGuideLocale(input.default_locale) ? { default_locale: input.default_locale } : {}) };
 }
 
+export function parseGuidePublishInput(value: unknown): GuidePublishInput | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const input = value as Record<string, unknown>;
+  if (!exactKeys(input, ["expected_version", "locale", "draft_version"]) ||
+      !positiveVersion(input.expected_version) || !isGuideLocale(input.locale) ||
+      !positiveVersion(input.draft_version) || input.draft_version > 2147483647) return null;
+  return { expected_version: input.expected_version, locale: input.locale, draft_version: input.draft_version };
+}
+
+function positiveVersion(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 1;
+}
+
 export function parseGuideLocale(value: unknown): GuideLocaleResult | null {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
   const row = value as Record<string, unknown>;
@@ -108,14 +127,16 @@ export function parseGuideLocale(value: unknown): GuideLocaleResult | null {
   const blocks = row.blocks.map(parseGuideBlock);
   if (blocks.some((block) => block === null) || new Set(blocks.map((block) => block?.id.toLowerCase())).size !== blocks.length) return null;
   return { guide_id: row.guide_id, locale: row.locale, title: row.title, blocks: blocks as GuideBlock[], version: row.version,
-    published_at: typeof row.published_at === "string" ? row.published_at : null };
+    published_at: typeof row.published_at === "string" ? row.published_at : null,
+    ...(positiveVersion(row.guide_version) ? { guide_version: row.guide_version } : {}),
+    ...(isGuideSlug(row.guide_index_slug) ? { guide_index_slug: row.guide_index_slug } : {}),
+  };
 }
 
 export function parseGuide(value: unknown): GuideResult | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const row = value as Record<string, unknown>;
-  if (!isGuideUuid(row.id) || !isGuideUuid(row.property_id) || typeof row.stable_slug !== "string" ||
-      !/^[A-Za-z0-9_-]{16,80}$/.test(row.stable_slug) || typeof row.title !== "string" || chars(row.title) < 1 || chars(row.title) > 160 ||
+  if (!isGuideUuid(row.id) || !isGuideUuid(row.property_id) || !isGuideSlug(row.stable_slug) || typeof row.title !== "string" || chars(row.title) < 1 || chars(row.title) > 160 ||
       typeof row.classification !== "string" || !classifications.has(row.classification as GuideClassification) ||
       !Array.isArray(row.locales) || row.locales.length > 3 || !row.locales.every(isGuideLocale) || new Set(row.locales).size !== row.locales.length ||
       !isGuideLocale(row.default_locale) || typeof row.version !== "number" || !Number.isSafeInteger(row.version) || row.version < 1 ||
@@ -125,7 +146,9 @@ export function parseGuide(value: unknown): GuideResult | null {
   return { id: row.id, property_id: row.property_id, stable_slug: row.stable_slug, title: row.title,
     classification: row.classification as GuideClassification, locales: row.locales, default_locale: row.default_locale,
     published_version: typeof row.published_version === "number" ? row.published_version : null, version: row.version,
-    created_at: row.created_at as string, updated_at: row.updated_at as string };
+    created_at: row.created_at as string, updated_at: row.updated_at as string,
+    ...(row.classification !== "guest_private" && isGuideSlug(row.guide_index_slug) ? { guide_index_slug: row.guide_index_slug } : {}),
+  };
 }
 
 export function parseGuidePage(value: unknown, limit: number): GuidePage | null {
