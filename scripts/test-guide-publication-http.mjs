@@ -275,9 +275,15 @@ try {
   sql(`insert into app_private.access_links(id,owner_account_id,property_id,token_hash,kind,reservation_id,placement_id,scopes,expires_at)
     values ('${linkId}','${ids.owner}','${ids.property}','${tokenHash}','guest_guide','${reservation.id}','${placement}','["guest_guide.read"]'::jsonb,now()+interval '1 day');`);
   const guestGuidePath = `/api/v1/s/${rawToken}/guest-guide?locale=az`;
+  const tokenlessGuestGuidePath = "/api/v1/s/guest-guide?locale=az";
   const guestPhotoPath = `/api/v1/s/media/${ids.guestPhoto}/content`;
   assert.equal((await request(guestGuidePath)).status, 404);
-  assert.equal((await request(guestGuidePath, { headers: { cookie: `eve_scope=${tokenHash}` } })).status, 404);
+  assert.equal((await request(tokenlessGuestGuidePath)).status, 404);
+  assert.equal((await request(tokenlessGuestGuidePath, { headers: { cookie: `eve_scope=${tokenHash}` } })).status, 404);
+  const guestFollowupRequests = [];
+  page.on("request", (r) => {
+    if (r.url().startsWith(`${base}/api/v1/`)) guestFollowupRequests.push(r.url());
+  });
   const guestMediaRequest = page.waitForResponse((r) => r.url().includes(guestPhotoPath) && r.status() === 200);
   await page.goto(`${base}/s/${rawToken}`);
   await page.getByRole("button", { name: "Eve-də aç" }).click();
@@ -288,27 +294,33 @@ try {
   assert.match(guestCookie.value, /^v1\.\d+\.[0-9a-f]{64}\.[A-Za-z0-9_-]{43}$/);
   assert.equal(guestCookie.value.split(".")[2], tokenHash);
   const sessionCookieHeader = { cookie: `eve_scope=${guestCookie.value}` };
-  const guestProjection = await request(guestGuidePath, { headers: sessionCookieHeader });
+  const guestProjection = await request(tokenlessGuestGuidePath, { headers: sessionCookieHeader });
   assert.equal(guestProjection.status, 200);
   const guestProjectionBody = await guestProjection.text();
   assert.ok(guestProjectionBody.includes(guestPhotoPath));
   assert.ok(!guestProjectionBody.includes(rawToken));
+  assert.equal((await request(guestGuidePath, { headers: sessionCookieHeader })).status, 200,
+    "legacy token-path guest read remains compatible after session exchange");
   const parts = guestCookie.value.split(".");
   parts[3] = (parts[3].startsWith("A") ? "B" : "A") + parts[3].slice(1);
   assert.equal((await request(guestGuidePath, { headers: { cookie: `eve_scope=${parts.join(".")}` } })).status, 404);
+  assert.equal((await request(tokenlessGuestGuidePath, { headers: { cookie: `eve_scope=${parts.join(".")}` } })).status, 404);
   const guestHtml = await page.locator("body").innerText();
   assert.ok(guestHtml.includes("GUEST ONLY CONTENT"));
   assert.ok(!guestHtml.includes(rawToken));
   await page.locator(`img[src*="${guestPhotoPath}"]`).waitFor();
+  assert.ok(guestFollowupRequests.some((url) => url.includes("/api/v1/s/guest-guide")));
+  assert.ok(!guestFollowupRequests.some((url) => url.includes(rawToken)),
+    "guest follow-up API requests never carry the raw bearer token in their URL");
   const protectedImage = await guestMediaRequest;
   assert.equal(protectedImage.headers()["content-type"], "image/jpeg");
   const guestIndexText = await (await request(`/api/v1/public/guide-indexes/${indexSlug}?locale=az`)).text();
   assert.ok(!guestIndexText.includes(rawToken) && !guestIndexText.includes(ids.guestPhoto));
   await screenshot("guest-guide-before-revoke", page);
-  check("guest link exchanges a signed hash cookie and serves scoped media without re-emitting the bearer");
+  check("guest link uses a tokenless signed-cookie guide read and serves scoped media without re-emitting the bearer");
 
   sql(`update app_private.access_links set revoked_at=now(),updated_at=now(),version=version+1 where id='${linkId}';`);
-  assert.equal((await request(guestGuidePath, { headers: sessionCookieHeader })).status, 410);
+  assert.equal((await request(tokenlessGuestGuidePath, { headers: sessionCookieHeader })).status, 410);
   const currentImgSrc = await page.locator(`img[src*="${guestPhotoPath}"]`).getAttribute("src");
   assert.ok(currentImgSrc);
     assert.equal((await request(currentImgSrc)).status, 404);

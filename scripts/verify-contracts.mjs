@@ -56,6 +56,7 @@ const publicOperations=new Map([
 const scopedOperations=new Map([
   ['readScopedTask','link.task.read'],['acceptScopedTask','link.task.accept'],
   ['reportScopedTaskDone','link.task.report_done'],['readScopedInspection','link.inspection.read'],
+  ['readScopedGuestGuide','link.guest_guide.read'],
   ['saveScopedInspection','link.inspection.write'],['completeScopedInspection','link.inspection.complete'],
   ['createScopedUpload','link.media.write'],['finalizeScopedUpload','link.media.write'],
   ['readGuestGuide','link.guest_guide.read'],['getScopedMediaAccess','link.media.read'],

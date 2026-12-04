@@ -93,7 +93,7 @@ export function ScopedTaskLanding({ token }: { token: string }) {
   return <main style={{ maxWidth: 480, margin: "3rem auto", padding: "1.5rem" }}>
     <h1>{guestGuide ? "Qonaq təlimatı" : task ? "Tapşırıq keçidi" : "Eve keçidi"}</h1>
     {message && <p role="status">{message}</p>}
-    {guestGuide ? <GuestGuideLanding token={token} /> : !task ? <button type="button" onClick={open} disabled={busy}>Eve-də aç</button> : <>
+    {guestGuide ? <GuestGuideLanding /> : !task ? <button type="button" onClick={open} disabled={busy}>Eve-də aç</button> : <>
       <p><strong>{task.property_label}</strong></p><h2>{task.title}</h2>
       {task.address && <p>{task.address}</p>}
       <p>Vaxt: {new Date(task.due_at).toLocaleString("az-AZ")}</p>

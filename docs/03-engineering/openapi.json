@@ -7074,7 +7074,7 @@
       "get": {
         "operationId": "readGuestGuide",
         "summary": "Müddətli qonaq giriş təlimatları",
-        "description": "Müddətli qonaq giriş təlimatları",
+        "description": "Compatibility endpoint: legacy clients may supply the bearer token in the path after explicit link-session exchange. Yeni client-lər raw token-i follow-up URL-lərə salmamaq üçün GET /s/guest-guide istifadə etməlidir.",
         "tags": [
           "s"
         ],
@@ -7148,10 +7148,11 @@
             "ScopedLink": []
           }
         ],
-        "x-authorization-invariant": "eve_scope cookie-si resource-a və path token hash-inə uyğun olmalıdır; GET browser landing-dən sonra explicit exchange ilə alınır. Anonymous fallback yoxdur.",
+        "x-authorization-invariant": "Legacy compatibility only: eve_scope cookie hash must match path token hash; DB scope/expiry/revoke/current placement are rechecked. New clients use tokenless GET /s/guest-guide.",
         "x-safe-read": true,
         "x-cache-policy": "no-store; Referrer-Policy: no-referrer",
-        "x-placement-boundary": "Reservation-linked keçiddə link placement_id cari current_placement_id ilə uyğun, state icazəli olmalıdır. Move/cancel/no_show dərhal revoke edir; hər API/media fetch yenidən yoxlayır."
+        "x-placement-boundary": "Reservation-linked keçiddə link placement_id cari current_placement_id ilə uyğun, state icazəli olmalıdır. Move/cancel/no_show dərhal revoke edir; hər API/media fetch yenidən yoxlayır.",
+        "deprecated": true
       }
     },
     "/billing/catalog": {
@@ -9333,6 +9334,79 @@
         "x-cache-policy": "no-store; Referrer-Policy: no-referrer",
         "x-placement-boundary": "Reservation-linked keçiddə link placement_id cari current_placement_id ilə uyğun, state icazəli olmalıdır. Move/cancel/no_show dərhal revoke edir; hər API/media fetch yenidən yoxlayır."
       }
+    },
+    "/s/guest-guide": {
+      "get": {
+        "operationId": "readScopedGuestGuide",
+        "summary": "İmzalı scoped sessiya ilə qonaq təlimatlarını oxu",
+        "description": "İstifadəçi linki açdıqdan sonra POST /link-session ilə verilən eve_scope cookie-si vasitəsilə qonaq təlimatlarını oxu. Raw bearer token path və query-də daşınmır.",
+        "tags": [
+          "s"
+        ],
+        "x-requirements": [
+          "R10",
+          "R13"
+        ],
+        "x-capability": "link.guest_guide.read",
+        "x-entitlement": "existing_link_window",
+        "parameters": [
+          {
+            "name": "locale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "az",
+                "ru",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Əməliyyat server tərəfindən təsdiqləndi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuestGuideEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error410"
+          }
+        },
+        "security": [
+          {
+            "ScopedLink": []
+          }
+        ],
+        "x-authorization-invariant": "İmzalı eve_scope cookie-sinin token hash-i serverdə guest_guide scope, expiry, revoke və cari reservation placement ilə yenidən yoxlanır. Raw bearer token tələb olunmur; anonymous fallback yoxdur.",
+        "x-safe-read": true,
+        "x-cache-policy": "no-store; Referrer-Policy: no-referrer",
+        "x-placement-boundary": "Reservation-linked keçiddə link placement_id cari current_placement_id ilə uyğun, state icazəli olmalıdır. Move/cancel/no_show dərhal revoke edir; hər API/media fetch yenidən yoxlayır."
+      }
     }
   },
   "components": {
@@ -9347,7 +9421,7 @@
         "type": "apiKey",
         "in": "cookie",
         "name": "eve_scope",
-        "description": "POST /link-session-də valid bearer link hash-indən alınmış resource-path-only cookie. Cookie token hash-i path token hash-inə uyğun olmalıdır; API hər sorğuda DB scope/expiry/revoke/placement-i yenidən yoxlayır. Anonymous fallback yoxdur."
+        "description": "POST /link-session ilə buraxılan imzalı HttpOnly eve_scope cookie-si. Server cookie-dəki token hash-i ilə link scope/expiry/revoke/current placement-i yenidən yoxlayır. Token path-li legacy endpoint-lərdə əlavə olaraq path hash uyğunluğu tələb olunur; tokenless guest read və media endpoint-lərində raw token daşınmır."
       }
     },
     "schemas": {

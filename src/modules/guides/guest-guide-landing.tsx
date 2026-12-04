@@ -6,7 +6,7 @@ import type { RenderedGuestGuide } from "./guest-guide-contract";
 
 const languages: Record<GuideLocale, string> = { az: "Azərbaycanca", ru: "Русский", en: "English" };
 
-export function GuestGuideLanding({ token }: { token: string }) {
+export function GuestGuideLanding() {
   const [guide, setGuide] = useState<RenderedGuestGuide | null>(null);
   const [locale, setLocale] = useState<GuideLocale | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -22,7 +22,7 @@ export function GuestGuideLanding({ token }: { token: string }) {
       request = controller;
       const query = locale === null ? "" : `?locale=${locale}`;
       try {
-        const response = await fetch(`/api/v1/s/${encodeURIComponent(token)}/guest-guide${query}`, {
+        const response = await fetch(`/api/v1/s/guest-guide${query}`, {
           cache: "no-store", signal: controller.signal,
         });
         const result = response.ok ? (await response.json()).data as RenderedGuestGuide : null;
@@ -47,7 +47,7 @@ export function GuestGuideLanding({ token }: { token: string }) {
       clearTimeout(expiry);
       window.removeEventListener("focus", load);
     };
-  }, [token, locale, attempt]);
+  }, [locale, attempt]);
 
   if (issue !== null) return <>
     <p role="alert">{issue === 404 || issue === 410 ? "Qonaq keçidi artıq aktiv deyil." : "Təlimat yüklənmədi."}</p>

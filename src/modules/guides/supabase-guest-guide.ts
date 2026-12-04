@@ -15,7 +15,7 @@ const privateHeaders = {
   "X-Robots-Tag": "noindex, nofollow, noarchive",
 };
 
-export async function readGuestGuide(request: Request, token: string): Promise<Response> {
+export async function readGuestGuide(request: Request, token?: string): Promise<Response> {
   try {
     const signingSecret = getMediaSigningSecret();
     const tokenHash = readScopedLinkSession(request, signingSecret, token);
