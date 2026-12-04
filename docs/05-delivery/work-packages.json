@@ -2283,7 +2283,7 @@
       "parent_issue": 32,
       "milestone": "M5",
       "title": "Owner visibility/noindex/OG",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "EVE-024.1"
       ],
@@ -2304,7 +2304,7 @@
       "out_of_scope": "Parent taskdan kənar modul/refaktor, provider faktının uydurulması, production publish.",
       "done_rule": "Owned fayllar, qəbul sübutu, müstəqil review və merged commit birlikdə olmalıdır.",
       "external_gates": [],
-      "expected_result": "Owner visibility/noindex/OG üçün nəzərdə tutulan konkret artefakt mövcuddur; əvvəlki vahidlə eyni field/enum/default istifadə edilir və yalnız bu scope-un davranışı göstərilir.",
+      "expected_result": "Owner visibility/noindex/OG kontrolları, cari slug ilə HTML/JSON/foto proyeksiyası və expiry/revoke PR #176 və merged-main CI ilə təsdiqlənib.",
       "parent_acceptance_reference": "AT22–24 PII audit"
     },
     {
