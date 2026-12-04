@@ -1,0 +1,56 @@
+.form {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.form fieldset, .form label, .field {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.form fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: var(--space-4);
+}
+
+.form legend {
+  font-weight: 700;
+  margin-bottom: var(--space-3);
+}
+
+.form input:not([type="checkbox"]), .form select, .form textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+.form .toggle {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+}
+
+.form summary {
+  display: list-item;
+  min-height: 44px;
+  line-height: 44px;
+  cursor: pointer;
+}
+
+.form details label + label {
+  margin-top: var(--space-3);
+}

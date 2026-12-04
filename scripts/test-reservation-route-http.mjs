@@ -43,6 +43,8 @@ try {
       values ('${propertyId}','${ownerAccountId}','E2E test home','Bakı',4,'15:00','11:00');
     insert into app_private.subscriptions(owner_account_id,property_id,state,current_end)
       values ('${ownerAccountId}','${propertyId}','trialing',now()+interval '7 days');
+    insert into app_private.trial_claims(owner_account_id,property_id,started_at,ends_at)
+      values ('${ownerAccountId}','${propertyId}',now(),now()+interval '7 days');
   `;
   const fixture = spawnSync("docker", ["exec", "-i", "supabase_db_eve", "psql", "-U", "supabase_admin", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-q"], {
     input: fixtureSql,
@@ -386,6 +388,66 @@ try {
   await page.getByRole("checkbox", { name: /E2E yeni ev/ }).waitFor();
   assert.equal(await page.getByRole("checkbox", { name: /E2E yeni ev/ }).isChecked(), true);
   assert.equal(await page.getByRole("checkbox", { name: /E2E test home/ }).isChecked(), false);
+
+  assert.equal(lostProperty.subscription_state, "draft", "second property must not receive another trial");
+  const beforeActivation = await context.request.get(`${baseUrl}/properties/expenses/options`);
+  assert.equal(beforeActivation.status(), 200);
+  assert.deepEqual((await beforeActivation.json()).properties.map(({ id }) => id), [propertyId]);
+
+  // Establish an already paid second entitlement as a synthetic fixture for expense allocation.
+  const activation = spawnSync("docker", ["exec", "-i", "supabase_db_eve", "psql", "-U", "supabase_admin", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-q"], {
+    input: `update app_private.subscriptions set state='active', current_end=now()+interval '1 month'
+      where owner_account_id='${ownerAccountId}' and property_id='${lostProperty.id}' and state='draft';`,
+    stdio: ["pipe", "ignore", "pipe"],
+  });
+  assert.equal(activation.status, 0, "synthetic paid entitlement setup failed");
+
+  const guestExpenseOptions = await fetch(`${baseUrl}/properties/expenses/options`);
+  assert.equal(guestExpenseOptions.status, 401);
+  assert.equal(guestExpenseOptions.headers.get("cache-control"), "private, no-store");
+
+  await page.goto(`${baseUrl}/properties`);
+  const eligibleExpenses = page.waitForResponse(`${baseUrl}/properties/expenses/options`);
+  await page.getByRole("link", { name: "Yeni xərc" }).click();
+  const eligibleResponse = await eligibleExpenses;
+  assert.equal(eligibleResponse.status(), 200, "expense form could not load property options");
+  assert.deepEqual(new Set((await eligibleResponse.json()).properties.map(({ id }) => id)), new Set([propertyId, lostProperty.id]));
+  await page.getByRole("combobox", { name: "Ev", exact: true }).selectOption(propertyId);
+  await page.getByLabel("Məbləğ (AZN)", { exact: true }).fill("10,01");
+  await page.getByLabel("Kateqoriya").selectOption("cleaning");
+  await page.getByRole("checkbox", { name: "Bölüşdür" }).check();
+  await page.getByLabel(/E2E test home/).fill("5,01");
+  await page.getByLabel(/E2E yeni ev/).fill("4");
+  await page.getByRole("button", { name: "Xərci qeydə al" }).click();
+  await page.getByRole("alert").getByText("Payların cəmi", { exact: false }).waitFor();
+  await page.getByLabel(/E2E yeni ev/).fill("5");
+  let lostExpense;
+  let expenseKey;
+  await page.route("**/api/v1/expenses", async (route) => {
+    expenseKey = route.request().headers()["idempotency-key"];
+    const response = await route.fetch();
+    if (response.status() === 201) lostExpense = (await response.json()).data;
+    await route.abort();
+  }, { times: 1 });
+  await page.getByRole("button", { name: "Xərci qeydə al" }).click();
+  await page.getByRole("alert").getByText("Xərcin saxlanması təsdiqlənmədi.", { exact: false }).waitFor();
+  assert.ok(lostExpense?.id, "expense did not reach PostgreSQL before the lost response");
+  assert.equal(await page.getByLabel("Məbləğ (AZN)", { exact: true }).inputValue(), "10,01");
+
+  const expenseSaved = page.waitForResponse(`${baseUrl}/api/v1/expenses`);
+  await page.getByRole("button", { name: "Xərci qeydə al" }).click();
+  const expenseResponse = await expenseSaved;
+  assert.equal(expenseResponse.status(), 201);
+  assert.equal(expenseResponse.request().headers()["idempotency-key"], expenseKey);
+  const { data: expense } = await expenseResponse.json();
+  assert.equal(expense.id, lostExpense.id);
+  assert.equal(expense.approval, "approved");
+  assert.equal(expense.payment_status, "unpaid");
+  assert.deepEqual(Object.fromEntries(expense.allocations.map((item) => [item.property_id, item.amount_minor])), {
+    [propertyId]: 501, [lostProperty.id]: 500,
+  });
+  await page.getByRole("status").getByText("Ödəniş qeydə alınmayıb.", { exact: false }).waitFor();
+  console.log("PASS expense browser E2E: session-required property options, same-owner split, draft exclusion, invalid total, lost response replay and approved unpaid acknowledgement");
 
   console.log("PASS reservation + calendar browser E2E: authenticated context, mobile offline guard, rent/debt/overpayment/refund limit, balance refresh, idempotency/occupancy conflict, DB-backed calendar agenda/month, keyboard/accessibility/axe and 320/360/390/430px viewport targets; synthetic local Supabase");
   await context.close();
