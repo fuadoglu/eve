@@ -73,7 +73,7 @@ export async function createSupabaseSessionProvider() {
   return createSessionProvider(supabase as unknown as SessionProviderClient);
 }
 
-async function createRequestScopedSupabaseClient() {
+export async function createRequestScopedSupabaseClient() {
   const { url, publishableKey } = getSupabasePublicConfig();
   const cookieStore = await cookies();
   const secureCookies = process.env.NODE_ENV === "production";

@@ -98,6 +98,8 @@ PayriffInbound providerin final xarici payload schema-sı deyil: EXT05 açıq ol
 
 Draft guide blokları media_id saxlayır; public/scoped oxuma cavabları RenderedGuideBlock daxilində yalnız səlahiyyətli MediaRef verir. Public guide guest_private blok qəbul etmir. Medianın faktiki mime/ölçü/quota yoxlaması finalize mərhələsindədir; upload intent artıq media yayımlandı demək deyil. Public availability yalnız available_nights və valid_departures verir, qeyri-boş günün səbəbini yox.
 
+Panelin `/properties/{id}/public-preview` səhifəsi ictimai təqdimatın dəyişiklik etməyən önbaxışıdır. Şəxsi kontekst və foto GET-ləri aktiv sessiya, cari ev üzvlüyü və aktiv entitlement yoxlayır. Gallery yalnız eyni evə aid, serverdə təsdiqli `public_property` şəkillərini göstərir. Önizləmə DTO-su `PublicProperty` allowlist-inə uyğun qurulur, foto URL-i panelin öz origin-indəki qorunan proxy-yə gedir. Storage bucket/açarı, dəqiq ünvan, sahib və qonaq sahələri cavaba daxil edilmir. Təsvir və qaydalarda aşkarlanan telefon/email gizlədilir, istifadəçiyə media və mətn üçün məxfilik xəbərdarlığı verilir.
+
 ## Xəta davranışı
 
 | HTTP / code | UX və server davranışı |

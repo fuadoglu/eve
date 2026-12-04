@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { getSupabasePublicConfig } from "../../lib/env/supabase-public.ts";
 import { getSupabaseSecretKey } from "../../lib/env/supabase-server.ts";
 import { validatePrivateMediaSource, type MediaAccessSource } from "./media-proxy-contract.ts";
+import { MEDIA_BUCKETS, publicPhotoObjectKey } from "./media-storage-contract.ts";
 
 type ApiClient = {
   schema(name: "api"): {
@@ -40,9 +41,16 @@ export async function exchangeScopedLink(tokenHash: string): Promise<{ resource_
 }
 
 export async function fetchPrivateMedia(source: MediaAccessSource): Promise<Response> {
+  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(source.id)) throw new MediaAccessNotFoundError();
+  const approvedPreviewPhoto = source.classification === "public_property"
+    && source.bucket === MEDIA_BUCKETS.public_property && source.object_key === publicPhotoObjectKey(source.id)
+    && ["image/jpeg", "image/png", "image/webp"].includes(source.mime)
+    && Number.isSafeInteger(source.size_bytes) && source.size_bytes > 0 && source.size_bytes <= 15 * 1024 * 1024;
+  if (!approvedPreviewPhoto && !validatePrivateMediaSource(source, source.id)) throw new MediaAccessNotFoundError();
   const { url } = getSupabasePublicConfig();
   const secret = getSupabaseSecretKey();
-  const objectUrl = new URL(`/storage/v1/object/${encodeURIComponent(source.bucket)}/${encodeURIComponent(source.object_key)}`, url);
+  const objectKey = source.object_key.split("/").map(encodeURIComponent).join("/");
+  const objectUrl = new URL(`/storage/v1/object/${encodeURIComponent(source.bucket)}/${objectKey}`, url);
   let response: Response;
   try {
     response = await fetch(objectUrl, {

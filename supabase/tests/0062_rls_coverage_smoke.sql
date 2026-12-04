@@ -34,7 +34,7 @@ begin
           'manual_blocks','contacts','contact_properties','rent_entries','subscriptions','rooms','inventory_items','media_assets','media_bindings','idempotency_keys',
           'manager_invites','invite_properties','tasks','access_links','inspection_submissions',
           'inspection_snapshot_rooms','inspection_room_answers','task_transition_events','task_transition_media',
-          'expenses','expense_allocations','expense_payments','recurring_expenses','inspection_answers','inspection_events','inspection_days','guides','guide_versions','link_session_rate_limits','realtor_accounts','realtor_settlements','reservation_attribution_transfers','import_jobs','import_rows','notification_preferences','outbox')));
+          'expenses','expense_allocations','expense_payments','recurring_expenses','inspection_answers','inspection_events','inspection_days','guides','guide_versions','public_pages','link_session_rate_limits','realtor_accounts','realtor_settlements','reservation_attribution_transfers','import_jobs','import_rows','notification_preferences','outbox')));
   if bad_count <> 0 then
     raise exception 'private RLS/grant allowlist mismatch: % tables',bad_count;
   end if;
@@ -216,7 +216,9 @@ begin
     ('inspection_days','at10_inspection_day_read'),
     ('inspection_events','at10_inspection_event_read'),
     ('guides','guides_media_internal_read'),
-    ('guide_versions','guide_versions_media_internal_read')
+    ('guide_versions','guide_versions_media_internal_read'),
+    ('public_pages','public_pages_private_preview_read'),
+    ('media_assets','media_assets_private_preview_read')
   ) as expected(table_name,policy_name)
   left join pg_class c on c.relname=expected.table_name
     and c.relnamespace='app_private'::regnamespace
@@ -248,7 +250,7 @@ begin
   select count(*) into table_count
   from pg_policy p join pg_class c on c.oid=p.polrelid
   where c.relnamespace='app_private'::regnamespace;
-  if table_count <> 194 then
+  if table_count <> 196 then
     raise exception 'unexpected private table policies: %',table_count;
   end if;
   if (select count(*) from pg_policy

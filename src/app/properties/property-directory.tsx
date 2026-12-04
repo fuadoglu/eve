@@ -78,6 +78,8 @@ export function PropertyDirectory() {
           <p>Sahib: {property.owner_display_name}</p>
           <Link className="today-secondary-action" href={`/properties/expenses/history?property_id=${property.id}`}
             aria-label={`${property.name}: Xərclər`}>Xərclər</Link>
+          <Link className="today-secondary-action" href={`/properties/${property.id}/public-preview`}
+            aria-label={`${property.name}: İctimai önbaxış`}>İctimai önbaxış</Link>
         </li>)}
       </ul>}
   </>;

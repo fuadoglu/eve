@@ -18,6 +18,7 @@
     "test:reservations": "node --conditions=react-server --experimental-strip-types --test tests/unit/reservations/*.test.ts",
     "test:operations": "node --conditions=react-server --experimental-strip-types --test tests/unit/operations/*.test.ts",
     "test:media": "node --conditions=react-server --experimental-strip-types --test tests/unit/media/*.test.ts",
+    "test:publishing": "node --conditions=react-server --experimental-strip-types --test tests/unit/publishing/*.test.ts",
     "media:cleanup": "node --conditions=react-server --experimental-strip-types scripts/cleanup-media-orphans.ts",
     "test:billing": "node --conditions=react-server --experimental-strip-types --test tests/unit/billing/*.test.ts",
     "test:finance": "node --conditions=react-server --experimental-strip-types --test tests/unit/finance/*.test.ts",

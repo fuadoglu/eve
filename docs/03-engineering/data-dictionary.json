@@ -354,7 +354,7 @@
         "locales": "map az|ru|en -> {name:string<=120,description:string<=5000,rules:string<=3000}",
         "amenities": "string[] allowlist",
         "cover_media_id": "uuid|null",
-        "media_ids": "uuid[] max50",
+        "media_ids": "uuid[] max40",
         "area_label": "string<=180",
         "room_count": "integer>=0",
         "bed_count": "integer>=0",
