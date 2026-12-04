@@ -3,8 +3,11 @@ import { createHash } from "node:crypto";
 import test from "node:test";
 import { handleCreateTaskLink, handleReadScopedTask, handleRevokeTaskLink,
   handleTransitionScopedTask, TaskLinkApiError } from "../../../src/modules/operations/task-link-http.ts";
+import { createScopedLinkSession } from "../../../src/modules/media/scoped-link-session.ts";
 
 process.env.APP_BASE_URL = "https://eve.example";
+const secret = "synthetic-scoped-task-signing-key";
+process.env.SUPABASE_SECRET_KEY = secret;
 
 const token = "a".repeat(43);
 const tokenHash = createHash("sha256").update(token).digest("hex");
@@ -13,7 +16,8 @@ const linkId = "f4000000-0000-4000-8000-000000000021";
 const scoped = { task_id: taskId, property_label: "Ev", title: "Tapşırıq", due_at: "2026-11-19T12:00:00Z",
   state: "open", version: 1 };
 const url = `https://eve.example/api/v1/s/${token}/task`;
-const cookie = `eve_scope=${tokenHash}`;
+const expiresAt = Math.floor(Date.now() / 1000) + 300;
+const cookie = `eve_scope=${createScopedLinkSession(tokenHash, expiresAt, secret)}`;
 
 test("GET/prefetch is read only and requires the exact scoped cookie", async () => {
   let reads = 0;
@@ -21,8 +25,11 @@ test("GET/prefetch is read only and requires the exact scoped cookie", async () 
   const noCookie = await handleReadScopedTask(new Request(url), token, read);
   assert.equal(noCookie.status, 404);
   assert.equal(reads, 0);
-  const wrongCookie = await handleReadScopedTask(new Request(url, { headers: { cookie: `eve_scope=${"b".repeat(64)}` } }), token, read);
-  assert.equal(wrongCookie.status, 404);
+  const otherScope = `eve_scope=${createScopedLinkSession("b".repeat(64), expiresAt, secret)}`;
+  for (const deniedCookie of [`eve_scope=${tokenHash}`, otherScope]) {
+    const denied = await handleReadScopedTask(new Request(url, { headers: { cookie: deniedCookie } }), token, read);
+    assert.equal(denied.status, 404);
+  }
   assert.equal(reads, 0);
   const good = await handleReadScopedTask(new Request(url, { headers: { cookie } }), token, read);
   assert.equal(good.status, 200);
@@ -36,11 +43,16 @@ test("POST needs explicit same-origin action; revoke and expiry fail closed", as
   let writes = 0;
   const transition = async () => { writes++; return { ...scoped, state: "accepted", version: 2 }; };
   const body = JSON.stringify({ expected_version: 1, claimed_name: "Usta" });
-  const baseHeaders = { cookie, "Content-Type": "application/json", "Idempotency-Key": "task-accept-key-00001" };
+  const baseHeaders = { cookie, Host: "eve.example", "Content-Type": "application/json", "Idempotency-Key": "task-accept-key-00001" };
   const prefetch = await handleTransitionScopedTask(new Request(url, { method: "POST", headers: baseHeaders, body }), token, "accept", transition);
   assert.equal(prefetch.status, 403);
   assert.equal(writes, 0);
-  const accepted = await handleTransitionScopedTask(new Request(url, { method: "POST",
+  const forged = await handleTransitionScopedTask(new Request(url, { method: "POST",
+    headers: { ...baseHeaders, Origin: "https://eve.example", cookie: `eve_scope=${tokenHash}` }, body }), token,
+    "accept", transition);
+  assert.equal(forged.status, 404);
+  assert.equal(writes, 0);
+  const accepted = await handleTransitionScopedTask(new Request(url.replace("eve.example", "localhost"), { method: "POST",
     headers: { ...baseHeaders, Origin: "https://eve.example" }, body }), token, "accept", transition);
   assert.equal(accepted.status, 200);
   assert.equal(writes, 1);
@@ -53,7 +65,7 @@ test("POST needs explicit same-origin action; revoke and expiry fail closed", as
 
 test("scoped report carries a bounded proposed expense only on explicit POST", async () => {
   const reportUrl = `https://eve.example/api/v1/s/${token}/report-done`;
-  const headers = { cookie, Origin: "https://eve.example", "Content-Type": "application/json",
+  const headers = { cookie, Origin: "https://eve.example", Host: "eve.example", "Content-Type": "application/json",
     "Idempotency-Key": "task-expense-key-0001" };
   const proposal = { amount_minor: 1250, category: "cleaning", note: "Material" };
   let received: unknown;
@@ -79,7 +91,7 @@ test("scoped report carries a bounded proposed expense only on explicit POST", a
 
 test("task share returns only acknowledged link and no sent claim", async () => {
   const request = new Request(`https://eve.example/api/v1/tasks/${taskId}/share-link`, { method: "POST",
-    headers: { Origin: "https://eve.example", "Content-Type": "application/json", "Idempotency-Key": "task-share-key-00001" },
+    headers: { Origin: "https://eve.example", Host: "eve.example", "Content-Type": "application/json", "Idempotency-Key": "task-share-key-00001" },
     body: "{}" });
   const created = await handleCreateTaskLink(request, taskId,
     async () => ({ link_id: linkId, token, expires_at: "2026-11-20T12:00:00Z", replayed: false }));
@@ -93,7 +105,7 @@ test("task share returns only acknowledged link and no sent claim", async () => 
 test("share-link refuses a forged request host and never builds an attacker URL", async () => {
   let writes = 0;
   const request = new Request(`https://attacker.example/api/v1/tasks/${taskId}/share-link`, { method: "POST",
-    headers: { Origin: "https://attacker.example", "Content-Type": "application/json", "Idempotency-Key": "task-share-key-00002" },
+    headers: { Origin: "https://eve.example", Host: "attacker.example", "Content-Type": "application/json", "Idempotency-Key": "task-share-key-00002" },
     body: "{}" });
   const response = await handleCreateTaskLink(request, taskId, async () => { writes++; return null; });
   assert.equal(response.status, 403);
@@ -104,7 +116,7 @@ test("owner revoke is idempotent at HTTP boundary and rejects foreign origin", a
   let calls = 0;
   const revoke = async () => { calls++; return { accepted: true }; };
   const path = `https://eve.example/api/v1/access-links/${linkId}`;
-  const headers = { "Content-Type": "application/json", "Idempotency-Key": "task-revoke-key-0001" };
+  const headers = { Host: "eve.example", "Content-Type": "application/json", "Idempotency-Key": "task-revoke-key-0001" };
   const foreign = await handleRevokeTaskLink(new Request(path, { method: "DELETE", headers: { ...headers, Origin: "https://other.example" }, body: "{}" }), linkId, revoke);
   assert.equal(foreign.status, 403);
   assert.equal(calls, 0);

@@ -40,20 +40,24 @@ export async function createMediaProxyUrl(input: {
   baseUrl: string;
   mediaId: string;
   signingSecret: string;
-  token?: string;
-  linkExpiresAt?: string;
   nowSeconds?: number;
-}): Promise<{ url: string; expiresAt: string }> {
+} & (
+  | { scopeHash: string; linkExpiresAt: string; token?: never }
+  | { scopeHash?: never; linkExpiresAt: string; token: string }
+  | { scopeHash?: never; linkExpiresAt?: never; token?: never }
+)): Promise<{ url: string; expiresAt: string }> {
   const nowSeconds = input.nowSeconds ?? Math.floor(Date.now() / 1000);
   let expiresAtSeconds = nowSeconds + MEDIA_PROXY_TTL_SECONDS;
   let scopeHash = "account";
   let path = `${MEDIA_PROXY_CONTENT_PATH}/${input.mediaId}/content`;
-  if (input.token !== undefined) {
-    scopeHash = await hashScopedLinkToken(input.token);
-    const linkExpiry = input.linkExpiresAt ? Math.floor(Date.parse(input.linkExpiresAt) / 1000) : NaN;
+  if (input.linkExpiresAt !== undefined) {
+    const scopedHash = input.token === undefined ? input.scopeHash : await hashScopedLinkToken(input.token);
+    if (!scopedHash || !/^[a-f0-9]{64}$/.test(scopedHash)) throw new TypeError("invalid_media_scope");
+    scopeHash = scopedHash;
+    const linkExpiry = Math.floor(Date.parse(input.linkExpiresAt) / 1000);
     if (!Number.isSafeInteger(linkExpiry) || linkExpiry <= nowSeconds) throw new TypeError("invalid_link_expiry");
     expiresAtSeconds = Math.min(expiresAtSeconds, linkExpiry);
-    path = `${SCOPED_MEDIA_PROXY_PATH}/${encodeURIComponent(input.token)}/media/${input.mediaId}/content`;
+    path = `${SCOPED_MEDIA_PROXY_PATH}/media/${input.mediaId}/content`;
   }
   const expiresAt = new Date(expiresAtSeconds * 1000).toISOString();
   const signature = await signProxy(input.signingSecret, input.mediaId, expiresAtSeconds, scopeHash);

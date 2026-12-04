@@ -7311,6 +7311,112 @@
       }
     },
     {
+      "name": "guide_public_indexes",
+      "description": "Təlimatın ilk ictimai dərcində yaranan ayrı sabit ev indeksi.",
+      "requirements": [
+        "R10"
+      ],
+      "tenant_scope": "property",
+      "write_mode": "immutable",
+      "retention_class": "operational",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "gen_random_uuid()",
+          "description": "Daxili identifikator",
+          "validation": []
+        },
+        {
+          "name": "owner_account_id",
+          "type": "uuid",
+          "nullable": false,
+          "default": null,
+          "description": "Sahib tenant sərhədi",
+          "validation": []
+        },
+        {
+          "name": "property_id",
+          "type": "uuid",
+          "nullable": false,
+          "default": null,
+          "description": "Əmlak sərhədi",
+          "validation": []
+        },
+        {
+          "name": "stable_slug",
+          "type": "varchar(80)",
+          "nullable": false,
+          "default": null,
+          "description": "24 təsadüfi baytdan 32 simvolluq sabit base64url public guide index slug.",
+          "validation": [
+            "stable_slug ~ '^[A-Za-z0-9_-]{32}$'"
+          ]
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "statement_timestamp()",
+          "description": "Yaradılma vaxtı",
+          "validation": []
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "unique": [
+        {
+          "columns": [
+            "property_id"
+          ],
+          "predicate": null
+        },
+        {
+          "columns": [
+            "stable_slug"
+          ],
+          "predicate": null
+        },
+        {
+          "columns": [
+            "id",
+            "property_id",
+            "owner_account_id"
+          ],
+          "predicate": null
+        }
+      ],
+      "foreign_keys": [
+        {
+          "columns": [
+            "property_id",
+            "owner_account_id"
+          ],
+          "references": {
+            "table": "properties",
+            "columns": [
+              "id",
+              "owner_account_id"
+            ]
+          },
+          "on_delete": "RESTRICT",
+          "on_update": "NO ACTION",
+          "deferrable": false
+        }
+      ],
+      "checks": [],
+      "indexes": [],
+      "rls": {
+        "enabled": true,
+        "select": "scoped guide staff or service public safe projection",
+        "insert": "first public guide publication",
+        "update": "deny",
+        "delete": "deny; retention_service_only"
+      }
+    },
+    {
       "name": "guide_versions",
       "description": "Dil üzrə versiyalı blok məzmunu",
       "requirements": [
@@ -9615,9 +9721,9 @@
           "type": "jsonb",
           "nullable": true,
           "default": null,
-          "description": "createGuide və saveGuideLocale əməliyyatlarının eyni açar üzrə əvvəlki DTO cavabı; token, Storage lokasiyası və credential saxlanmır",
+          "description": "createGuide, saveGuideLocale və publishGuideLocale əməliyyatlarının eyni açar üzrə əvvəlki DTO cavabı.",
           "validation": [
-            "guide_response IS NULL OR (jsonb_typeof(guide_response) = 'object' AND operation_id IN ('createGuide','saveGuideLocale'))"
+            "guide_response IS NULL OR (jsonb_typeof(guide_response) = 'object' AND ((operation_id = 'createGuide' AND response_status = 201) OR (operation_id IN ('saveGuideLocale','publishGuideLocale') AND response_status = 200)))"
           ]
         },
         {

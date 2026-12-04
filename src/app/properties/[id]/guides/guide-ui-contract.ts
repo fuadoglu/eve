@@ -3,6 +3,9 @@ export type GuideListItem = {
   id: string;
   property_id: string;
   title: string;
+  stable_slug: string;
+  guide_index_slug?: string;
+  published_version?: number | null;
   default_locale: Locale;
   classification: "general_public" | "safety_public" | "guest_private";
 };

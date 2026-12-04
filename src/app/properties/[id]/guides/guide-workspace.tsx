@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { isGuideSlug } from "@/modules/guides/guide-contract";
 import { GuideDraftEditor } from "./guide-draft-editor";
 import { guideRequestError, type GuideListItem } from "./guide-ui-contract";
 import styles from "./guides.module.css";
@@ -51,10 +52,13 @@ export function GuideWorkspace({ propertyId }: { propertyId: string }) {
     {!page && error === 0 && <p role="status">Təlimatlar yüklənir…</p>}
     {page && <>
       <CreateGuide propertyId={propertyId} onCreate={setSelected} />
+      <GuideIndexLink items={page.items} />
       {page.items.length === 0 ? <p>Bu ev üçün təlimat yoxdur.</p> : <ul className={styles.guideList}>
         {page.items.map((item) => <li key={item.id}>
           <button type="button" className="today-secondary-action" onClick={() => setSelected(item)}>{item.title}</button>
           <span>{classes[item.classification]}</span>
+          {item.classification !== "guest_private" && item.published_version != null &&
+            <a className="today-secondary-action" href={`/g/${item.stable_slug}`}>Dərc olunmuş təlimata bax</a>}
         </li>)}
       </ul>}
       {page.next_cursor && <button type="button" className="today-secondary-action" disabled={busy} onClick={async () => {
@@ -68,6 +72,11 @@ export function GuideWorkspace({ propertyId }: { propertyId: string }) {
       }}>Daha çox</button>}
     </>}
   </div>;
+}
+
+function GuideIndexLink({ items }: { items: GuideListItem[] }) {
+  const item = items.find((guide) => guide.classification !== "guest_private" && isGuideSlug(guide.guide_index_slug));
+  return item ? <a className="today-secondary-action" href={`/g/${item.guide_index_slug}`}>Evin ictimai təlimatları</a> : null;
 }
 
 function CreateGuide({ propertyId, onCreate }: { propertyId: string; onCreate: (guide: GuideListItem) => void }) {
@@ -137,7 +146,7 @@ async function listGuides(propertyId: string, after: string | null, signal?: Abo
 function isGuide(value: unknown): value is GuideListItem {
   if (typeof value !== "object" || value === null) return false;
   const item = value as Partial<GuideListItem>;
-  return typeof item.id === "string" && typeof item.property_id === "string" && typeof item.title === "string"
+  return isGuideSlug(item.stable_slug) && typeof item.id === "string" && typeof item.property_id === "string" && typeof item.title === "string"
     && typeof item.classification === "string" && Object.hasOwn(classes, item.classification)
     && (item.default_locale === "az" || item.default_locale === "ru" || item.default_locale === "en");
 }

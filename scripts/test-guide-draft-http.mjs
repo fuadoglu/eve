@@ -111,7 +111,10 @@ try {
   const firstSave = await saveResponse;
   assert.equal(firstSave.status(), 200);
   await page.getByText("Qaralama saxlanıldı.", { exact: true }).waitFor();
-  const stored = (await (await context.request.get(az)).json()).data;
+  const stored = (await firstSave.json()).data;
+  const { guide_version: guideVersion, guide_index_slug: _initialIndex, ...confirmed } = (await (await context.request.get(az)).json()).data;
+  assert.equal(guideVersion, 2);
+  assert.deepEqual(confirmed, stored);
   assert.equal(stored.version, 2);
   assert.equal(stored.published_at, null);
   assert.equal(stored.blocks[1].media_id, photo);
@@ -149,7 +152,9 @@ try {
   });
   assert.equal(createReplay.status(), 201);
   assert.deepEqual((await createReplay.json()).data, guide);
-  assert.deepEqual((await (await context.request.get(az)).json()).data, newer);
+  const { guide_version: newerVersion, guide_index_slug: _currentIndex, ...current } = (await (await context.request.get(az)).json()).data;
+  assert.equal(newerVersion, 4);
+  assert.deepEqual(current, newer);
   sql(`update app_private.subscriptions set state='expired',current_end=now()-interval '1 hour' where property_id='${property}';`);
   assert.equal((await context.request.get(listUrl)).status(), 200);
   assert.equal((await context.request.get(az)).status(), 200);

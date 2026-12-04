@@ -4,7 +4,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { getSupabasePublicConfig } from "../../lib/env/supabase-public.ts";
 import { GuideError } from "./guide-error.ts";
-import type { GuideInput, GuideLocaleInput, GuideLocale } from "./guide-contract.ts";
+import type { GuideInput, GuideLocaleInput, GuideLocale, GuidePublishInput } from "./guide-contract.ts";
 
 type Client = {
   auth: { getUser(): Promise<{ data: { user: { id: string } | null }; error: { status?: number; name?: string } | null }> };
@@ -25,6 +25,10 @@ export async function getGuideLocale(guideId: string, locale: GuideLocale): Prom
 
 export async function saveGuideLocale(guideId: string, locale: GuideLocale, input: GuideLocaleInput, key: string): Promise<unknown> {
   return rpc(await getActiveClient(), "save_guide_locale", { p_guide_id: guideId, p_locale: locale, p_input: input, p_idempotency_key: key });
+}
+
+export async function publishGuideLocale(guideId: string, input: GuidePublishInput, key: string): Promise<unknown> {
+  return rpc(await getActiveClient(), "publish_guide_locale", { p_guide_id: guideId, p_input: input, p_idempotency_key: key });
 }
 
 export async function listGuideDraftMedia(guideId: string): Promise<unknown> {
