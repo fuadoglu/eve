@@ -18,6 +18,7 @@ begin
       'api.list_guides(uuid,uuid,integer)'::regprocedure,
       'api.get_guide_locale(uuid,text)'::regprocedure,
       'api.list_guide_draft_media(uuid)'::regprocedure,
+      'api.get_property_finance_summary(uuid,date,date)'::regprocedure,
       'api.get_public_page_settings(uuid)'::regprocedure,
       'api.get_public_page_content_context(uuid)'::regprocedure,
       'api.update_public_page_settings(uuid,jsonb,text)'::regprocedure,
@@ -240,7 +241,7 @@ begin
   select count(*) into mismatch_count
   from pg_proc p
   where p.pronamespace='api'::regnamespace;
-  if mismatch_count <> 71 then
+  if mismatch_count <> 72 then
     raise exception 'api RPC inventory changed: %', mismatch_count;
   end if;
 

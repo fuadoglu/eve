@@ -163,6 +163,32 @@ begin
     raise exception 'public page update grant is not column scoped';
   end if;
 
+  if not exists (select 1 from pg_roles where rolname='property_finance_reader'
+       and not rolcanlogin and not rolbypassrls and not rolsuper and not rolinherit)
+     or exists (select 1 from pg_auth_members m where m.member='property_finance_reader'::regrole
+       or (m.roleid='property_finance_reader'::regrole and not (
+         m.member='postgres'::regrole and m.admin_option and not m.set_option and not m.inherit_option
+       )))
+     or has_schema_privilege('property_finance_reader','api','USAGE')
+     or has_schema_privilege('property_finance_reader','app_private','CREATE') then
+    raise exception 'finance reader role boundary is unsafe';
+  end if;
+
+  if (select count(*) from pg_policy where polroles=array['property_finance_reader'::regrole::oid]) <> 6
+     or (select count(*) from (values
+       ('reservations','reservations_finance_summary_read'),
+       ('realtor_accounts','realtor_accounts_finance_summary_read'),
+       ('rent_entries','rent_entries_finance_summary_read'),
+       ('expenses','expenses_finance_summary_read'),
+       ('expense_allocations','expense_allocations_finance_summary_read'),
+       ('expense_payments','expense_payments_finance_summary_read')
+     ) expected(table_name,policy_name)
+     join pg_class c on c.relname=expected.table_name and c.relnamespace='app_private'::regnamespace
+     join pg_policy p on p.polrelid=c.oid and p.polname=expected.policy_name and p.polcmd='r'
+       and p.polroles=array['property_finance_reader'::regrole::oid]) <> 6 then
+    raise exception 'finance reader policies missing or mis-scoped';
+  end if;
+
   -- Read policies are explicitly allowlisted by table and role.
   select count(*) into bad_count
   from (values
@@ -292,7 +318,7 @@ begin
   select count(*) into table_count
   from pg_policy p join pg_class c on c.oid=p.polrelid
   where c.relnamespace='app_private'::regnamespace;
-  if table_count <> 225 then
+  if table_count <> 231 then
     raise exception 'unexpected private table policies: %',table_count;
   end if;
   if (select count(*) from pg_policy
