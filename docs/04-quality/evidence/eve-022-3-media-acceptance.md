@@ -11,3 +11,11 @@ R09/R10/R11 üzrə AT06, AT21 və AT32-nin fayl sərhədləri yoxlanır. İş PR
 | Role və məlumat sızması | RPC allowlist, RLS katalogu və lokal Supabase HTTP sınağı server role yoxlamasını, eləcə də anon birbaşa Storage oxunuşunun rəddini yoxlayır. |
 
 Storage və DB sübutu sintetik lokal mühit üçündür. İctimai proyeksiya EVE-024 və guide dərc axını EVE-023 paketlərində istehlak olunur. Hosted scheduler aktivliyi, canlı Storage və AT06/AT21/AT32-nin media xaricindəki qəbul ssenariləri ayrıca izlənir.
+
+## İcra sübutu
+
+- Tətbiq dəyişikliyi `8503c268e8fe5303cee756b937eb2af500cd4016` commit-ində birləşdirilib. Tətbiqin final PR head-i `50ce443e2d58aa1346a504d229832a3b98355fc4` idi. [PR #170](https://github.com/fuadoglu/eve/pull/170)
+- Final head-də `docs`, `sql_schema` və `supabase_local` keçib. Sonuncu işdə təzə lokal Storage üzərində `test-local-media-storage.ts` ayrıca keçib. [PR CI](https://github.com/fuadoglu/eve/actions/runs/47322399433)
+- Tətbiq commit-inin main reqressiyası buradadır. [Main CI](https://github.com/fuadoglu/eve/actions/runs/47322895955)
+- Lokal frozen install, Node 24.22.2/pnpm 12.18.0 ilə 24 media unit testi, TypeScript və production build keçib. PostgreSQL 16 role-grant uyğunlaşdırması ilə tam migration zənciri və media/ACL smoke-ları keçib. Ayrıca təzə lokal Supabase PostgreSQL 17/Storage üzərində fiziki silmə, DB row lock və foto EXIF sınağı keçib.
+- Müstəqil baxış foto emalını, Storage retry-ni və cleanup rol/lease sərhədini yoxlayıb. Bu sübut media komponenti üçündür. İctimai dərc və buraxılış statusu ayrıca açıqdır.
