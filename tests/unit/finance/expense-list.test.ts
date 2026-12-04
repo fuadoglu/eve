@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { handleExpenseListGet } from "../../../src/modules/finance/expense-proposal-handler.ts";
+import { handleExpenseDecisionPost, handleExpenseListGet } from "../../../src/modules/finance/expense-proposal-handler.ts";
 import { ExpenseProposalError } from "../../../src/modules/finance/expense-proposal-error.ts";
 
 const propertyId = "6902fd74-d399-46c1-a620-03f068601655";
@@ -38,4 +38,38 @@ test("expense GET rejects financial inconsistencies and fields beyond the contra
   const denied = await handleExpenseListGet(new Request(base), async () => { throw new ExpenseProposalError("FORBIDDEN"); });
   assert.equal(denied.status, 403);
   assert.equal(denied.headers.get("cache-control"), "private, no-store");
+});
+
+
+test("expense decision validates origin, version and reason before attempting a write", async () => {
+  const previousAppUrl = process.env.APP_BASE_URL;
+  process.env.APP_BASE_URL = "http://localhost:3000";
+  const request = (origin: string, body: object) => new Request(`http://localhost:3000/api/v1/expenses/${expenseId}/reject`, {
+    method: "POST",
+    headers: { Origin: origin, Host: "localhost:3000", "Content-Type": "application/json", "Idempotency-Key": "expense-reject-test-key" },
+    body: JSON.stringify(body),
+  });
+  try {
+    const never = async () => assert.fail("invalid expense decision reached RPC");
+    assert.equal((await handleExpenseDecisionPost(request("https://example.test", { expected_version: 1, reason: "Duplicate" }),
+      expenseId, "rejected", never)).status, 403);
+    assert.equal((await handleExpenseDecisionPost(request("http://localhost:3000", { expected_version: 1, reason: "  " }),
+      expenseId, "rejected", never)).status, 422);
+
+    const valid = request("http://localhost:3000", { expected_version: 1, reason: " Duplicate " });
+    const result = await handleExpenseDecisionPost(valid, expenseId, "rejected", async (...args) => {
+      assert.deepEqual(args, [expenseId, 1, "rejected", "Duplicate", "expense-reject-test-key"]);
+      return { ...expense, approval: "rejected", paid_minor: 0, payment_status: "unpaid", version: 2 };
+    });
+    assert.equal(result.status, 200);
+    assert.equal(result.headers.get("cache-control"), "private, no-store");
+    assert.equal((await result.json()).data.approval, "rejected");
+
+    const conflict = await handleExpenseDecisionPost(request("http://localhost:3000", { expected_version: 1, reason: "Duplicate" }),
+      expenseId, "rejected", async () => { throw new ExpenseProposalError("CONFLICT"); });
+    assert.equal(conflict.status, 409);
+  } finally {
+    if (previousAppUrl === undefined) delete process.env.APP_BASE_URL;
+    else process.env.APP_BASE_URL = previousAppUrl;
+  }
 });

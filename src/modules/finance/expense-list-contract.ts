@@ -55,7 +55,7 @@ export function parseExpensePage(value: unknown, query: ExpenseListQuery): Expen
   return { items, next_cursor: value.next_cursor };
 }
 
-function parseExpense(value: unknown): Expense | null {
+export function parseExpense(value: unknown): Expense | null {
   if (!isRecord(value) || Object.keys(value).some((key) => !fields.has(key))) return null;
   const { id, category, amount_minor, allocations, occurred_on, due_on, contact_id, task_id,
     note, currency, approval, payment_status, paid_minor, receipt_media_ids, version, created_at, updated_at } = value;

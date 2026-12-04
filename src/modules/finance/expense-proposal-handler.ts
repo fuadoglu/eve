@@ -1,6 +1,6 @@
 import { getAppBaseUrl } from "../../lib/env/supabase-public.ts";
 import { parseExpenseProposal, parseExpenseProposalInput } from "./expense-proposal-contract.ts";
-import { parseExpenseListQuery, parseExpensePage, type ExpenseListQuery } from "./expense-list-contract.ts";
+import { parseExpense, parseExpenseListQuery, parseExpensePage, type ExpenseListQuery } from "./expense-list-contract.ts";
 import { ExpenseProposalError } from "./expense-proposal-error.ts";
 
 export type CreateExpenseProposal = (input: unknown, key: string) => Promise<unknown>;
@@ -43,6 +43,49 @@ export async function handleExpenseProposalPost(request: Request, create: Create
       : code === "NOT_FOUND" ? 404 : code === "VALIDATION_ERROR" ? 422
         : code === "CONFLICT" ? 409 : 503;
     return error(status, code, status === 503 ? "Xərc xidməti hazırda əlçatan deyil." : "Xərc təklifi qəbul edilmədi.");
+  }
+}
+
+export type ExpenseDecision = "approved" | "rejected";
+type DecideExpense = (id: string, version: number, decision: ExpenseDecision, reason: string | null, key: string) => Promise<unknown>;
+
+export async function handleExpenseDecisionPost(
+  request: Request, id: string, decision: ExpenseDecision, decide: DecideExpense,
+): Promise<Response> {
+  try {
+    if (!sameOrigin(request)) return error(403, "FORBIDDEN", "Sorğu bu mənbədən qəbul edilmir.");
+    const key = request.headers.get("idempotency-key");
+    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ||
+        !key || !/^[A-Za-z0-9_-]{16,128}$/.test(key) ||
+        request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
+      return error(400, "VALIDATION_ERROR", "Sorğunun formatı düzgün deyil.");
+    }
+    let body: unknown;
+    try { body = await request.json(); }
+    catch { return error(400, "VALIDATION_ERROR", "Sorğunun formatı düzgün deyil."); }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return error(422, "VALIDATION_ERROR", "Qərar məlumatını yoxlayın.");
+    }
+    const fields = body as Record<string, unknown>;
+    const version = fields.expected_version;
+    const reason = typeof fields.reason === "string" ? fields.reason.trim() : "";
+    if (typeof version !== "number" || !Number.isSafeInteger(version) || version < 1 ||
+        Object.keys(fields).some((field) => field !== "expected_version" && (decision !== "rejected" || field !== "reason")) ||
+        (decision === "rejected" && (reason.length === 0 || [...reason].length > 500))) {
+      return error(422, "VALIDATION_ERROR", "Qərar məlumatını yoxlayın.");
+    }
+    const data = parseExpense(await decide(id, version, decision, decision === "rejected" ? reason : null, key));
+    if (!data || data.id.toLowerCase() !== id.toLowerCase() || data.approval !== decision || data.version <= version) {
+      throw new Error("invalid_expense_decision");
+    }
+    return json(200, { data, meta: { request_id: crypto.randomUUID() } });
+  } catch (cause) {
+    const code = cause instanceof ExpenseProposalError ? cause.code : "PROVIDER_UNAVAILABLE";
+    if (code === "UNAUTHENTICATED") return error(401, code, "Davam etmək üçün daxil olun.");
+    if (code === "FORBIDDEN") return error(403, code, "Bu xərc üzrə qərar vermək icazəniz yoxdur.");
+    if (code === "CONFLICT") return error(409, code, "Xərc dəyişib. Siyahını yeniləyin və yenidən yoxlayın.");
+    if (code === "VALIDATION_ERROR") return error(422, code, "Qərar məlumatını yoxlayın.");
+    return error(503, "PROVIDER_UNAVAILABLE", "Xərc üzrə qərar təsdiqlənmədi.");
   }
 }
 

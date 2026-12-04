@@ -8,9 +8,11 @@ UI06 qismən inteqrasiya: `/properties` ekranı adı, ərazisi və sahibi ilə i
 
 UI06/F02: ev yaratma formu `POST /api/v1/properties` vasitəsilə aktiv sessiyadan sahib kontekstini götürür. Migration 041 eyni istifadəçi və sorğu açarı üçün 24 saatlıq təkrar nəticəni qoruyur. İlk sınaq müddətinin bitmə vaxtı serverdən göstərilir və uğurlu nəticə evin seçildiyi təqvimə keçid verir. Yeni form üçün hosted mühit yoxlaması ayrıca açıqdır.
 
-F06 qismən UI inteqrasiyası: “Mənzillər”dən açılan xərc formu aktiv evləri 042-ci migration-un icazəli siyahısından götürür. Eyni sahibin evləri üzrə qəpiklə bölüşdürmə və daily/full fərqi mövcud xərc POST-u ilə işləyir. Ayrıca təsdiq və faktiki ödəniş əməliyyatları, çek və aylıq xatırlatma hələ açıqdır. Paket reyestrində Done sayı dəyişmir.
+F06 qismən UI inteqrasiyası: “Mənzillər”dən açılan xərc formu aktiv evləri 042-ci migration-un icazəli siyahısından götürür. Eyni sahibin evləri üzrə qəpiklə bölüşdürmə və daily/full fərqi mövcud xərc POST-u ilə işləyir. Faktiki ödəniş əməliyyatları, çek və aylıq xatırlatma hələ açıqdır. Paket reyestrində Done sayı dəyişmir.
 
 EVE-016 xərc tarixçəsi: migration 043 və `GET /api/v1/expenses` ev üzrə oxuma icazəsi ilə səhifələnmiş siyahını təmin edir. Bir neçə ev üzrə xərc bütün payları oxumaq imkanı olduqda görünür. Ekran xərcin təsdiq və ödəniş vəziyyətini ayrı göstərir. Faktiki yazma əməliyyatları və hosted tətbiq ayrıca açıqdır.
+
+EVE-016 təsdiq və rədd: migration 044 və xərc tarixçəsindəki əməliyyatlar proposed qeydi yalnız bütün paylar üzrə sahib/full icazəsi və aktiv abunə olduqda dəyişir. Köhnə versiya konflikt verir, təkrar açar ikinci qərar yazmır və rədd səbəbi auditdə qalır. Faktiki ödəniş və aylıq draft ayrıca açıqdır.
 
 EVE-018.3 partial acceptance: the outbox SQL smoke now verifies Asia/Baku quiet-hour boundaries, overdue-row recovery and the full eight-attempt retry budget. The package remains in progress pending scheduler and notification integration evidence for AT16/AT36. [Outbox evidence](../04-quality/evidence/eve-018-2-notification-outbox.md).
 
