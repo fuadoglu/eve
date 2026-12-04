@@ -2648,7 +2648,8 @@
             "schema": {
               "type": "string",
               "format": "date"
-            }
+            },
+            "description": "Asia/Baku başlanğıc günü, daxil."
           },
           {
             "name": "to",
@@ -2657,7 +2658,8 @@
             "schema": {
               "type": "string",
               "format": "date"
-            }
+            },
+            "description": "Asia/Baku bitmə günü, xaric; from tarixindən sonra."
           }
         ],
         "responses": {
@@ -11577,15 +11579,15 @@
           },
           "rent_collected_minor": {
             "type": "integer",
-            "minimum": 0,
+            "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "AZN qəpik. IEEE-754 safe integer sərhədi; hesablamalar serverdə integer ilə."
+            "description": "AZN qəpik. Faktiki rent receipt minus rent refund və aid reversal-lar, hadisənin evinə və Bakı hesabat dövrünə aid."
           },
           "refunds_minor": {
             "type": "integer",
-            "minimum": 0,
+            "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "AZN qəpik. IEEE-754 safe integer sərhədi; hesablamalar serverdə integer ilə."
+            "description": "AZN qəpik. Dövr üzrə rent refund minus həmin növün reversal-ları."
           },
           "approved_expenses_minor": {
             "type": "integer",
@@ -11614,7 +11616,8 @@
           "net_result_minor": {
             "type": "integer",
             "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "maximum": 9007199254740991,
+            "description": "Rezervasiya dəyəri minus təsdiqli xərc payı minus qazanılmış komissiya."
           },
           "currency": {
             "type": "string",

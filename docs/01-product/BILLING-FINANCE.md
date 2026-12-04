@@ -64,3 +64,20 @@ Kateqoriyalar: kommunal, bina/xidmət, təmizlik, usta/təmir, alış, sərf mat
 Aylıq sabit xərc draft/xatırlatma yaradır; faktiki ödənişi təsdiqsiz gəlmiş saymır. Dəyişən kommunal üçün amount əvvəlcədən uydurulmur. Bir neçə evə xərc bölünürsə allocation cəmi xərc məbləğinə bərabər olmalıdır; rounding qalığı deterministik son paya düşür. Menecer yalnız tam səlahiyyəti olan evlərdə allocation təsdiqləyə bilər.
 
 Hesabatda “alınan pul”, “rezervasiya gəliri” və “xərclərdən sonra nəticə” ayrı adlandırılır. Gündəlik menecer tenant üzrə mənfəət/export görmür. Müxtəlif sahiblərin maliyyə yekunları eyni mənfəət kimi birləşdirilmir.
+
+### Ev üzrə maliyyə hesabatı
+
+Hesabat `from` daxil, `to` xaric Bakı təqvim günlərini götürür. Yekunlar sorğu anında məlum olan uçot vəziyyətinə əsaslanır. Səlahiyyət həmin evin sahibinə və təyin edilmiş full menecerə verilir. Abunənin bitməsi oxuma icazəsini ləğv etmir.
+
+| Göstərici | Hesablama |
+|---|---|
+| Rezervasiya gəliri | Planlı giriş günü dövrə düşən confirmed, checked-in və completed rezervasiyanın dəyəri cari evdə bir dəfə hesablanır. |
+| Alınan pul | Hadisənin dəyişməz evində rent receipt minus rent refund. Reversal dövrdə orijinal növün təsirini tərsinə çevirir. Məbləğ geri ödəniş və ya reversal üstün gəldikdə mənfi ola bilər. Depozitin kirayəyə yönəldilməsi, evlərarası attribution və realtor settlement yeni cash receipt yaratmır. |
+| Kirayə geri ödənişləri | Eyni dövrdə rent refund minus həmin növün reversal-ları. Əvvəlki dövrə aid refund bu dövrdə geri çevrilərsə yekun mənfi ola bilər. |
+| Saxlanılan depozit | Bitmə sərhədinədək ilkin deposit receipt evinə aid qalıq. Deposit return, rent/damage allocation və reversal eyni mənbə ilə hesablanır. |
+| Qazanılmış komissiya | Planlı giriş günü üzrə həmin cari evin earned commission məbləği. Ləğv və no-show yalnız açıq şəkildə saxlanılmış earned məbləği gətirir. Settlement məbləğləri bu göstəriciyə əlavə edilmir. |
+| Təsdiqli xərclər | Xərcin baş verdiyi tarix üzrə həmin evin approved allocation payı. Təsdiqsiz, rədd edilmiş və yalnız xatırlatma kimi yaranmış xərc payları daxil edilmir. |
+| Faktiki xərc ödənişi | Ödəniş vaxtı üzrə həmin evin payı. Ödənişlər başvermə vaxtı, yaradılma vaxtı və ID sırası ilə qalan approved allocation-lara mütənasib paylanır. Tam qəpikdən qalan pay sabit property ID sırasının sonundan, qalıq imkanını aşmadan bölünür. |
+| Xərclərdən sonra nəticə | Rezervasiya gəliri minus təsdiqli xərclər minus qazanılmış komissiya. Faktiki xərc ödənişi ayrıca görünür. |
+
+Full menecer hesabatda yalnız seçilmiş evin rəqəmlərini görür. Bir neçə evə bölünmüş xərcin başlıq/təfərrüat endpoint-lərinin mövcud bütün-paylar səlahiyyət şərti qüvvədədir.
