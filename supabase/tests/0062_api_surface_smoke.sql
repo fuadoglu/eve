@@ -42,6 +42,9 @@ begin
       'api.get_reservation(uuid)'::regprocedure,
       'api.transition_task(uuid,integer,text,text,text,text,uuid[],text)'::regprocedure,
       'api.finalize_media_upload_for_server(uuid,uuid,text,bigint,integer,text,text)'::regprocedure,
+      'api.finalize_public_photo_for_server(uuid,uuid,text,bigint,text,text)'::regprocedure,
+      'api.claim_media_cleanup_for_server(integer)'::regprocedure,
+      'api.complete_media_cleanup_for_server(uuid,uuid)'::regprocedure,
       'api.get_media_finalize_source_for_server(uuid,uuid,text)'::regprocedure,
       'api.get_media_actor_source_for_server(uuid,uuid)'::regprocedure,
       'api.get_media_scoped_source_for_server(text,uuid)'::regprocedure,
@@ -70,7 +73,12 @@ begin
       or p.prokind <> 'f'
       or (p.oid = 'api.is_my_session_active()'::regprocedure and p.proowner <> 'app_session_reader'::regrole)
       or (p.oid = 'api.revoke_my_sessions()'::regprocedure and p.proowner <> 'app_executor'::regrole)
-      or (p.oid not in ('api.is_my_session_active()'::regprocedure,'api.revoke_my_sessions()'::regprocedure)
+      or (p.oid in ('api.claim_media_cleanup_for_server(integer)'::regprocedure,
+                    'api.complete_media_cleanup_for_server(uuid,uuid)'::regprocedure)
+          and p.proowner <> 'media_cleanup_executor'::regrole)
+      or (p.oid not in ('api.is_my_session_active()'::regprocedure,'api.revoke_my_sessions()'::regprocedure,
+                       'api.claim_media_cleanup_for_server(integer)'::regprocedure,
+                       'api.complete_media_cleanup_for_server(uuid,uuid)'::regprocedure)
           and p.proowner <> 'app_executor'::regrole)
       or not p.prosecdef
       or (p.oid not in ('api.revoke_my_sessions()'::regprocedure,
@@ -95,6 +103,9 @@ begin
                         'api.record_realtor_settlement(uuid,jsonb,text)'::regprocedure,
       'api.transition_task(uuid,integer,text,text,text,text,uuid[],text)'::regprocedure,
       'api.finalize_media_upload_for_server(uuid,uuid,text,bigint,integer,text,text)'::regprocedure,
+      'api.finalize_public_photo_for_server(uuid,uuid,text,bigint,text,text)'::regprocedure,
+      'api.claim_media_cleanup_for_server(integer)'::regprocedure,
+      'api.complete_media_cleanup_for_server(uuid,uuid)'::regprocedure,
       'api.get_media_finalize_source_for_server(uuid,uuid,text)'::regprocedure,
       'api.get_media_actor_source_for_server(uuid,uuid)'::regprocedure,
       'api.create_task_link(uuid,uuid,uuid,text,text,text,timestamptz)'::regprocedure,
@@ -130,6 +141,9 @@ begin
                     'api.record_realtor_settlement(uuid,jsonb,text)'::regprocedure,
       'api.transition_task(uuid,integer,text,text,text,text,uuid[],text)'::regprocedure,
       'api.finalize_media_upload_for_server(uuid,uuid,text,bigint,integer,text,text)'::regprocedure,
+      'api.finalize_public_photo_for_server(uuid,uuid,text,bigint,text,text)'::regprocedure,
+      'api.claim_media_cleanup_for_server(integer)'::regprocedure,
+      'api.complete_media_cleanup_for_server(uuid,uuid)'::regprocedure,
       'api.get_media_finalize_source_for_server(uuid,uuid,text)'::regprocedure,
       'api.get_media_actor_source_for_server(uuid,uuid)'::regprocedure,
       'api.create_task_link(uuid,uuid,uuid,text,text,text,timestamptz)'::regprocedure,
@@ -148,6 +162,9 @@ begin
       or has_function_privilege('service_role',p.oid,'EXECUTE') is distinct from
         (p.oid in ('api.transition_task(uuid,integer,text,text,text,text,uuid[],text)'::regprocedure,
                    'api.finalize_media_upload_for_server(uuid,uuid,text,bigint,integer,text,text)'::regprocedure,
+                   'api.finalize_public_photo_for_server(uuid,uuid,text,bigint,text,text)'::regprocedure,
+                   'api.claim_media_cleanup_for_server(integer)'::regprocedure,
+                   'api.complete_media_cleanup_for_server(uuid,uuid)'::regprocedure,
                    'api.get_media_finalize_source_for_server(uuid,uuid,text)'::regprocedure,
                    'api.get_media_actor_source_for_server(uuid,uuid)'::regprocedure,
                    'api.get_media_scoped_source_for_server(text,uuid)'::regprocedure,
@@ -167,6 +184,9 @@ begin
       'api.read_scoped_task_for_server(text)'::regprocedure,
       'api.transition_scoped_task_for_server(text,integer,text,text,text,text,uuid[],jsonb)'::regprocedure,
       'api.finalize_media_upload_for_server(uuid,uuid,text,bigint,integer,text,text)'::regprocedure,
+      'api.finalize_public_photo_for_server(uuid,uuid,text,bigint,text,text)'::regprocedure,
+      'api.claim_media_cleanup_for_server(integer)'::regprocedure,
+      'api.complete_media_cleanup_for_server(uuid,uuid)'::regprocedure,
                        'api.get_media_finalize_source_for_server(uuid,uuid,text)'::regprocedure,
                        'api.get_media_actor_source_for_server(uuid,uuid)'::regprocedure,
                        'api.get_media_scoped_source_for_server(text,uuid)'::regprocedure,
@@ -183,7 +203,7 @@ begin
   select count(*) into mismatch_count
   from pg_proc p
   where p.pronamespace='api'::regnamespace;
-  if mismatch_count <> 54 then
+  if mismatch_count <> 57 then
     raise exception 'api RPC inventory changed: %', mismatch_count;
   end if;
 

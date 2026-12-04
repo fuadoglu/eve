@@ -8093,7 +8093,7 @@
           "type": "varchar(500)",
           "nullable": false,
           "default": null,
-          "description": "Serverin verdiyi təsadüfi path",
+          "description": "Serverin verdiyi media açarı. Pending və private obyektlərdə UUID, yeni təsdiqli public foto törəməsində public-photo/{media_id}",
           "validation": [
             "char_length(object_key) <= 500"
           ]
@@ -8150,6 +8150,48 @@
             "pending intent expiry is server generated",
             "upload_expires_at IS NULL OR state='pending'"
           ]
+        },
+        {
+          "name": "cleanup_lease_token",
+          "type": "uuid",
+          "nullable": true,
+          "default": null,
+          "description": "Yarımçıq upload və ya xam orijinal təmizləməsi üzrə cari lease tokeni",
+          "validation": []
+        },
+        {
+          "name": "cleanup_lease_until",
+          "type": "timestamptz",
+          "nullable": true,
+          "default": null,
+          "description": "Cari təmizləmə lease-inin bitmə vaxtı",
+          "validation": []
+        },
+        {
+          "name": "cleanup_attempts",
+          "type": "integer",
+          "nullable": false,
+          "default": 0,
+          "description": "Təmizləmə claim-lərinin sayı",
+          "validation": [
+            "cleanup_attempts >= 0"
+          ]
+        },
+        {
+          "name": "cleanup_completed_token",
+          "type": "uuid",
+          "nullable": true,
+          "default": null,
+          "description": "Təkrar nəticə təsdiqi üçün uğurlu lease tokeni",
+          "validation": []
+        },
+        {
+          "name": "raw_original_removed_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "default": null,
+          "description": "Saxlanılan public foto törəməsinin artıq istifadə olunmayan orijinalının silinmə vaxtı",
+          "validation": []
         },
         {
           "name": "sha256",

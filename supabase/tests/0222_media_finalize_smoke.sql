@@ -27,7 +27,7 @@ values ('a0222100-0000-4000-8000-000000000011','a0222200-0000-4000-8000-00000000
  'a0222000-0000-4000-8000-000000000012','daily','a0222000-0000-4000-8000-000000000011');
 insert into app_private.media_assets(id,owner_account_id,property_id,classification,bucket,object_key,mime,size_bytes,state,upload_expires_at)
 values ('a0222300-0000-4000-8000-000000000011','a0222100-0000-4000-8000-000000000011',
- 'a0222200-0000-4000-8000-000000000011','public_property','eve-public-property',
+ 'a0222200-0000-4000-8000-000000000011','private_task','eve-private-task',
  'a0222300-0000-4000-8000-000000000011','image/jpeg',1024,'pending',now()+interval '15 minutes');
 insert into app_private.media_assets(id,owner_account_id,property_id,classification,bucket,object_key,mime,size_bytes,state,upload_expires_at)
 values ('a0222300-0000-4000-8000-000000000012','a0222100-0000-4000-8000-000000000011',
@@ -35,7 +35,7 @@ values ('a0222300-0000-4000-8000-000000000012','a0222100-0000-4000-8000-00000000
  'a0222300-0000-4000-8000-000000000012','image/jpeg',1024,'pending',now()+interval '15 minutes');
 insert into app_private.media_assets(id,owner_account_id,property_id,classification,bucket,object_key,mime,size_bytes,state,upload_expires_at)
 values ('a0222300-0000-4000-8000-000000000013','a0222100-0000-4000-8000-000000000011',
- 'a0222200-0000-4000-8000-000000000011','public_property','eve-public-property',
+ 'a0222200-0000-4000-8000-000000000011','private_task','eve-private-task',
  'a0222300-0000-4000-8000-000000000013','image/jpeg',1024,'pending',now()+interval '15 minutes');
 
 -- Even authenticated users cannot call the server bridge directly.

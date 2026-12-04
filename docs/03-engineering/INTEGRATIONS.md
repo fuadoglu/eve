@@ -39,7 +39,9 @@ WhatsApp quraşdırılmayıbsa “Mətni və keçidi kopyala” fallback. Kopyal
 
 ## Media və QR
 
-Şəkil client compression + server validation; original EXIF təhlükəsizliyi yoxlanır. Video max 100 MiB/5 dəqiqə, unsupported format üçün aydın xəta; universal transcoding provider olmadan vəd edilmir. Browser-compatible MP4 tövsiyə; arbitrary iframe deyil. Ev kvotası 1024 MiB, upload intent-də reserve/finalize; orphan cleanup job var.
+Şəkil client compression və server validation ilə işlənir. Public property və guide fotolarının EXIF oriyentasiyası serverdə tətbiq olunur. Metadata-sız törəmə yalnız private bucket-də `public-photo/{media_id}` açarına yazıldıqdan sonra finalize edilir (D49). İctimai proyeksiya bu törəməni istifadə edir. Video max 100 MiB/5 dəqiqə, unsupported format üçün aydın xəta. Browser-compatible MP4 tövsiyə edilir. Ev kvotası 1024 MiB-dir və upload intent reserve/finalize ilə idarə olunur.
+
+`pnpm media:cleanup` server job-u müddəti bitmiş yükləməni Storage API ilə təmizləyir. App-in 15 dəqiqəlik rezervi ilə provider upload URL-nin real TTL-i fərqli ola bilər. Worker rezerv bitəndən sonra 24 saat gözləyir, cari lease ilə işi tamamlayır və uğursuz sorğunu növbəti cəhdə saxlayır (D50).
 
 Səsli qeyd max 60 saniyə, mikrofon icazəsi könüllü; format unsupported olduqda foto/mətn fallback. Private audio və inspection foto public bucket-də deyil.
 
