@@ -551,6 +551,23 @@ try {
   assert.equal(recurringDraft.property_id, propertyId);
   await page.getByText("Aylıq xərc planı saxlanıldı. Ödəniş qeydə alınmadı.", { exact: true }).waitFor();
 
+  await page.getByText("Mövcud aylıq planlar", { exact: true }).click();
+  await page.getByRole("combobox", { name: "Planın evi", exact: true }).selectOption(propertyId);
+  const recurringCard = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Aylıq su", exact: true }) });
+  await recurringCard.getByText("Planı dəyiş", { exact: true }).click();
+  await recurringCard.getByLabel("Başlıq", { exact: true }).fill("Aylıq elektrik");
+  await recurringCard.getByLabel("Sabit məbləğ (AZN)", { exact: true }).fill("12,30");
+  await recurringCard.getByRole("checkbox", { name: "Plan aktivdir", exact: true }).uncheck();
+  const recurringUpdate = page.waitForResponse(`${baseUrl}/api/v1/recurring-expenses/${recurringDraft.id}`);
+  await recurringCard.getByRole("button", { name: "Dəyişiklikləri saxla", exact: true }).click();
+  const recurringUpdateResponse = await recurringUpdate;
+  assert.equal(recurringUpdateResponse.status(), 200);
+  const { data: updatedPlan } = await recurringUpdateResponse.json();
+  assert.equal(updatedPlan.fixed_minor, 1230);
+  assert.equal(updatedPlan.enabled, false);
+  assert.equal(updatedPlan.version, recurringDraft.version + 1);
+  await page.getByRole("heading", { name: "Aylıq elektrik", exact: true }).waitFor();
+
   console.log("PASS expense browser E2E: session-required property options, same-owner split, draft exclusion, invalid total, lost response replay, approval and rejection, partial and total ledger payment");
 
   console.log("PASS reservation + calendar browser E2E: authenticated context, mobile offline guard, rent/debt/overpayment/refund limit, balance refresh, idempotency/occupancy conflict, DB-backed calendar agenda/month, keyboard/accessibility/axe and 320/360/390/430px viewport targets; synthetic local Supabase");

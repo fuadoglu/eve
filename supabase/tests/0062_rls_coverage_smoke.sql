@@ -46,6 +46,13 @@ begin
     raise exception 'expense decision update grant is not column scoped';
   end if;
 
+  if (select count(*) from pg_attribute a
+      where a.attrelid='app_private.recurring_expenses'::regclass and a.attnum>0 and not a.attisdropped
+        and has_column_privilege('app_executor',a.attrelid,a.attnum,'UPDATE')
+          is distinct from (a.attname in ('category','suggested_minor','day_of_month','next_date','enabled','note','version','updated_at')))<>0 then
+    raise exception 'recurring expense update grant is not column scoped';
+  end if;
+
   if not exists (select 1 from pg_roles where rolname='billing_executor'
        and not rolcanlogin and not rolsuper and not rolcreaterole and not rolcreatedb
        and not rolreplication and not rolbypassrls and not rolinherit)
@@ -190,6 +197,7 @@ begin
     ('idempotency_keys','idempotency_keys_expense_decision_read'),
     ('idempotency_keys','idempotency_keys_expense_payment_read'),
     ('idempotency_keys','idempotency_keys_recurring_read'),
+    ('idempotency_keys','idempotency_keys_recurring_patch_read'),
     ('recurring_expenses','recurring_expenses_actor_read'),
     ('inspection_answers','inspection_answers_media_internal_read'),
     ('inspection_submissions','inspection_submissions_media_internal_read'),
@@ -240,7 +248,7 @@ begin
   select count(*) into table_count
   from pg_policy p join pg_class c on c.oid=p.polrelid
   where c.relnamespace='app_private'::regnamespace;
-  if table_count <> 188 then
+  if table_count <> 192 then
     raise exception 'unexpected private table policies: %',table_count;
   end if;
   if (select count(*) from (values
@@ -261,6 +269,9 @@ begin
         ('expense_allocations','expense_allocations_scoped_task_insert','a'),
         ('idempotency_keys','idempotency_keys_scoped_task_insert','a'),
         ('idempotency_keys','idempotency_keys_property_create_insert','a'),
+        ('recurring_expenses','recurring_expenses_actor_update','w'),
+        ('idempotency_keys','idempotency_keys_recurring_patch_insert','a'),
+        ('idempotency_keys','idempotency_keys_recurring_patch_update','w'),
         ('recurring_expenses','recurring_expenses_actor_create','a'),
         ('idempotency_keys','idempotency_keys_recurring_insert','a'),
         ('idempotency_keys','idempotency_keys_recurring_update','w'),
@@ -279,7 +290,7 @@ begin
         and c.relnamespace='app_private'::regnamespace
       join pg_policy p on p.polrelid=c.oid and p.polname=expected.policy_name
         and p.polcmd=expected.command
-        and p.polroles=array['app_executor'::regrole::oid]) <> 18 then
+        and p.polroles=array['app_executor'::regrole::oid]) <> 21 then
     raise exception 'scoped task write policies missing or mis-scoped';
   end if;
   if not exists (select 1 from pg_policy where polrelid='app_private.link_session_rate_limits'::regclass
