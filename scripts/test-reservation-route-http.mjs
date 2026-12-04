@@ -447,6 +447,19 @@ try {
     [propertyId]: 501, [lostProperty.id]: 500,
   });
   await page.getByRole("status").getByText("Ödəniş qeydə alınmayıb.", { exact: false }).waitFor();
+  const guestExpenseHistory = await fetch(`${baseUrl}/api/v1/expenses?property_id=${propertyId}`);
+  assert.equal(guestExpenseHistory.status, 401);
+  assert.equal(guestExpenseHistory.headers.get("cache-control"), "private, no-store");
+  await page.goto(`${baseUrl}/properties`);
+  const expensePageWait = page.waitForResponse(`${baseUrl}/api/v1/expenses?property_id=${propertyId}`);
+  await page.getByRole("link", { name: "E2E test home: Xərclər" }).click();
+  const expensePageResponse = await expensePageWait;
+  assert.equal(expensePageResponse.status(), 200);
+  const { data: expensePage } = await expensePageResponse.json();
+  assert.deepEqual(expensePage.items.map(({ id }) => id), [expense.id]);
+  await page.getByText("Təsdiqlənib · Ödənilməyib", { exact: true }).waitFor();
+  await page.getByText("Bu evin payı:", { exact: false }).waitFor();
+
   console.log("PASS expense browser E2E: session-required property options, same-owner split, draft exclusion, invalid total, lost response replay and approved unpaid acknowledgement");
 
   console.log("PASS reservation + calendar browser E2E: authenticated context, mobile offline guard, rent/debt/overpayment/refund limit, balance refresh, idempotency/occupancy conflict, DB-backed calendar agenda/month, keyboard/accessibility/axe and 320/360/390/430px viewport targets; synthetic local Supabase");

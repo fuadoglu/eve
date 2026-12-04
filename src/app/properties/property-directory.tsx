@@ -76,6 +76,8 @@ export function PropertyDirectory() {
           <h2>{property.name}</h2>
           <p>{property.area}</p>
           <p>Sahib: {property.owner_display_name}</p>
+          <Link className="today-secondary-action" href={`/properties/expenses/history?property_id=${property.id}`}
+            aria-label={`${property.name}: Xərclər`}>Xərclər</Link>
         </li>)}
       </ul>}
   </>;

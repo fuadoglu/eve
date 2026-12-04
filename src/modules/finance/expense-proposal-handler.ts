@@ -1,8 +1,26 @@
 import { getAppBaseUrl } from "../../lib/env/supabase-public.ts";
 import { parseExpenseProposal, parseExpenseProposalInput } from "./expense-proposal-contract.ts";
+import { parseExpenseListQuery, parseExpensePage, type ExpenseListQuery } from "./expense-list-contract.ts";
 import { ExpenseProposalError } from "./expense-proposal-error.ts";
 
 export type CreateExpenseProposal = (input: unknown, key: string) => Promise<unknown>;
+
+export async function handleExpenseListGet(
+  request: Request, list: (query: ExpenseListQuery) => Promise<unknown>,
+): Promise<Response> {
+  const query = parseExpenseListQuery(new URL(request.url).searchParams);
+  if (!query) return error(400, "VALIDATION_ERROR", "Ev və səhifə parametrlərini yoxlayın.");
+  try {
+    const data = parseExpensePage(await list(query), query);
+    if (!data) throw new Error("invalid_expense_page");
+    return json(200, { data, meta: { request_id: crypto.randomUUID() } });
+  } catch (cause) {
+    const code = cause instanceof ExpenseProposalError ? cause.code : "PROVIDER_UNAVAILABLE";
+    if (code === "UNAUTHENTICATED") return error(401, code, "Xərclərə baxmaq üçün daxil olun.");
+    if (code === "FORBIDDEN") return error(403, code, "Bu evin xərclərinə baxmağa icazəniz yoxdur.");
+    return error(503, "PROVIDER_UNAVAILABLE", "Xərc siyahısı yüklənmədi.");
+  }
+}
 
 export async function handleExpenseProposalPost(request: Request, create: CreateExpenseProposal): Promise<Response> {
   if (!sameOrigin(request)) return error(403, "FORBIDDEN", "Sorğu bu mənbədən qəbul edilmir.");
