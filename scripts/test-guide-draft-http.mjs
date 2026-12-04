@@ -174,6 +174,7 @@ try {
       delete from app_private.idempotency_keys where actor_scope like '${actor}:%';
       delete from app_private.audit_events where owner_account_id='${owner}';
       delete from app_private.subscriptions where property_id='${property}';
+      delete from app_private.public_pages where property_id='${property}';
       delete from app_private.properties where id='${property}';
       delete from app_private.owner_accounts where id='${owner}';
       commit;

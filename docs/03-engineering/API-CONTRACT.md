@@ -210,6 +210,7 @@ Panel AZ/RU/EN locale üzrə ən son qaralamanı və ya mövcud dərc edilmiş v
 | POST /properties/{id}/public-settings/rotate | rotatePublicSlug | owner / exempt | VersionInput → PublicSettings |
 | PUT /properties/{id}/public-content | savePublicContent | property.manage / active | PublicContentInput → PublicProperty |
 | GET /public/properties/{slug} | readPublicProperty | public.published.read / public_enabled | — → PublicProperty |
+| GET /public/properties/{slug}/media/{mediaId} | readPublicPropertyPhoto | public.published.read / public_enabled | — → JPEG/PNG/WebP |
 | GET /public/properties/{slug}/availability | readPublicAvailability | public.availability.read / public_enabled | — → Availability |
 | POST /public/properties/{slug}/quote | quotePublicStay | public.quote / public_enabled | QuoteInput → Quote |
 | GET /public/guides/{slug} | readPublicGuide | public.guide.read / published_safety_or_active | — → PublicGuide |

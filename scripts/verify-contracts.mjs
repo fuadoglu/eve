@@ -48,7 +48,7 @@ assert(/^3\.1\./.test(api.openapi),'OpenAPI must be 3.1');
 const methods=new Set(['get','post','put','patch','delete','head','options']);
 const publicOperations=new Map([
   ['requestEmailLink','anonymous.email_link'],['confirmEmailLink','anonymous.email_confirm'],
-  ['readPublicProperty','public.published.read'],['readPublicAvailability','public.availability.read'],
+  ['readPublicProperty','public.published.read'],['readPublicPropertyPhoto','public.published.read'],['readPublicAvailability','public.availability.read'],
   ['quotePublicStay','public.quote'],['readPublicGuide','public.guide.read'],
   ['receivePayriffEvent','provider.verify'],['readPublicGuideIndex','public.guide.read'],
   ['exchangeScopedLink','anonymous.link_exchange']

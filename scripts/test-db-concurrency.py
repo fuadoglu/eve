@@ -388,6 +388,7 @@ select api.apply_verified_billing_order_for_server('{order_id}');
             delete from app_private.subscriptions where property_id='{property_id}';
             delete from app_private.trial_claims where property_id='{property_id}';
             delete from app_private.audit_events where property_id='{property_id}';
+            delete from app_private.public_pages where property_id='{property_id}';
             delete from app_private.properties where id='{property_id}';
             delete from app_private.owner_accounts where id='{owner_account_id}';
             delete from auth.users where id='{owner_user}';
@@ -414,6 +415,7 @@ def run_realtor_settlement_balance_race() -> None:
         delete from app_private.subscriptions where property_id='{property_id}';
         delete from app_private.trial_claims where property_id='{property_id}';
         delete from app_private.audit_events where property_id='{property_id}';
+        delete from app_private.public_pages where property_id='{property_id}';
         delete from app_private.properties where id='{property_id}';
         delete from app_private.owner_accounts where id='{account}';
         delete from auth.sessions where id='{session_id}';
@@ -566,6 +568,7 @@ def run_expense_payment_race() -> None:
         delete from app_private.expense_allocations where expense_id='{expense}';
         delete from app_private.expenses where id='{expense}';
         delete from app_private.subscriptions where property_id='{home}';
+        delete from app_private.public_pages where property_id='{home}';
         delete from app_private.properties where id='{home}';
         delete from app_private.owner_accounts where id='{owner}';
         delete from auth.sessions where id='{session}';
@@ -794,6 +797,7 @@ delete from app_private.reservation_placements where reservation_id in (
 delete from app_private.reservations where id in (
  '{expired_reservation}','{replacement_reservation}','{hold_reservation}','{confirmed_reservation}');
 delete from app_private.manual_blocks where property_id='{property_id}';
+delete from app_private.public_pages where property_id='{property_id}';
 delete from app_private.properties where id='{property_id}';
 delete from app_private.owner_accounts where id='{account}';
 delete from auth.users where id='{owner_user}';
@@ -821,6 +825,8 @@ commit;
             f"delete from app_private.subscriptions where owner_account_id in "
             f"(select id from app_private.owner_accounts where owner_user_id='{trial_owner}'); "
             f"delete from app_private.trial_claims where owner_account_id in "
+            f"(select id from app_private.owner_accounts where owner_user_id='{trial_owner}'); "
+            f"delete from app_private.public_pages where owner_account_id in "
             f"(select id from app_private.owner_accounts where owner_user_id='{trial_owner}'); "
             f"delete from app_private.properties where owner_account_id in "
             f"(select id from app_private.owner_accounts where owner_user_id='{trial_owner}'); "

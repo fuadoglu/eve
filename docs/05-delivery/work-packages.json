@@ -2283,7 +2283,7 @@
       "parent_issue": 32,
       "milestone": "M5",
       "title": "Owner visibility/noindex/OG",
-      "status": "backlog",
+      "status": "in_progress",
       "depends_on": [
         "EVE-024.1"
       ],

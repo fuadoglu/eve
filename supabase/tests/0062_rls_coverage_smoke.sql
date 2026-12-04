@@ -27,7 +27,7 @@ begin
       or has_table_privilege('app_executor',c.oid,'UPDATE') is distinct from
         (c.relname in ('manager_invites','property_memberships','idempotency_keys','tasks','access_links','media_assets','link_session_rate_limits','reservations','reservation_placements','occupancy','realtor_accounts','import_jobs','outbox','guides','guide_versions'))
       or has_table_privilege('app_executor',c.oid,'INSERT') is distinct from
-        (c.relname in ('owner_accounts','properties','trial_claims','subscriptions','rooms','inventory_items','media_bindings','media_assets','manager_invites','invite_properties','property_memberships','manager_invite_accept_context','reservations','reservation_placements','occupancy','rent_entries','realtor_accounts','realtor_settlements','outbox','audit_events','idempotency_keys','task_transition_events','task_transition_media','link_session_rate_limits','tasks','access_links','reservation_attribution_transfers','inspection_days','inspection_events','expenses','expense_allocations','expense_payments','recurring_expenses','import_jobs','import_rows','guides','guide_versions'))
+        (c.relname in ('public_pages','owner_accounts','properties','trial_claims','subscriptions','rooms','inventory_items','media_bindings','media_assets','manager_invites','invite_properties','property_memberships','manager_invite_accept_context','reservations','reservation_placements','occupancy','rent_entries','realtor_accounts','realtor_settlements','outbox','audit_events','idempotency_keys','task_transition_events','task_transition_media','link_session_rate_limits','tasks','access_links','reservation_attribution_transfers','inspection_days','inspection_events','expenses','expense_allocations','expense_payments','recurring_expenses','import_jobs','import_rows','guides','guide_versions'))
       or has_table_privilege('app_executor',c.oid,'SELECT') is distinct from
         (c.relname in ('profiles','owner_accounts','properties','occupancy',
           'property_memberships','reservations','reservation_placements',
@@ -130,6 +130,39 @@ begin
     raise exception 'client role can access private schema';
   end if;
 
+  if not exists (select 1 from pg_roles where rolname='public_page_reader'
+      and not rolcanlogin and not rolbypassrls and not rolsuper and not rolinherit)
+     or exists (select 1 from pg_auth_members m where m.member='public_page_reader'::regrole
+       or (m.roleid='public_page_reader'::regrole and not (
+         -- Supabase PostgreSQL adds ADMIN-only membership for its CREATEROLE migrator.
+         m.member='postgres'::regrole and m.admin_option and not m.set_option and not m.inherit_option
+       )))
+     or has_schema_privilege('public_page_reader','api','CREATE')
+     or has_schema_privilege('public_page_reader','app_private','CREATE') then
+    raise exception 'public page reader role boundary is unsafe';
+  end if;
+
+  if (select count(*) from pg_policy where polroles=array['public_page_reader'::regrole::oid]) <> 4
+     or (select count(*) from (values
+       ('public_pages','public_pages_published_read'),
+       ('properties','properties_public_page_read'),
+       ('subscriptions','subscriptions_public_page_read'),
+       ('media_assets','media_assets_public_page_read')
+     ) expected(table_name,policy_name)
+     join pg_class c on c.relname=expected.table_name and c.relnamespace='app_private'::regnamespace
+     join pg_policy p on p.polrelid=c.oid and p.polname=expected.policy_name and p.polcmd='r'
+       and p.polroles=array['public_page_reader'::regrole::oid]) <> 4 then
+    raise exception 'public page reader policies missing or mis-scoped';
+  end if;
+
+  if exists (select 1 from pg_attribute a
+      where a.attrelid='app_private.public_pages'::regclass and a.attnum>0 and not a.attisdropped
+        and has_column_privilege('app_executor',a.attrelid,a.attnum,'UPDATE') is distinct from
+          (a.attname in ('slug','enabled','show_dates','show_price','show_map','show_exact_address',
+            'published_version','published_snapshot','published_at','updated_at','version'))) then
+    raise exception 'public page update grant is not column scoped';
+  end if;
+
   -- Read policies are explicitly allowlisted by table and role.
   select count(*) into bad_count
   from (values
@@ -225,7 +258,9 @@ begin
     ('media_assets','guide_media_scoped_read'),
     ('media_bindings','guide_media_binding_read'),
     ('idempotency_keys','guide_idempotency_read'),
-    ('idempotency_keys','guide_locale_idempotency_read')
+    ('idempotency_keys','guide_locale_idempotency_read'),
+    ('media_bindings','media_bindings_public_page_read'),
+    ('idempotency_keys','idempotency_keys_public_page_read')
   ) as expected(table_name,policy_name)
   left join pg_class c on c.relname=expected.table_name
     and c.relnamespace='app_private'::regnamespace
@@ -257,7 +292,7 @@ begin
   select count(*) into table_count
   from pg_policy p join pg_class c on c.oid=p.polrelid
   where c.relnamespace='app_private'::regnamespace;
-  if table_count <> 213 then
+  if table_count <> 225 then
     raise exception 'unexpected private table policies: %',table_count;
   end if;
   if (select count(*) from pg_policy

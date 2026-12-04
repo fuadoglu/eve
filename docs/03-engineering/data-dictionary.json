@@ -356,10 +356,10 @@
     "public_page_snapshot": {
       "additionalProperties": false,
       "fields": {
-        "locales": "map az|ru|en -> {name:string<=120,description:string<=5000,rules:string<=3000}",
+        "locales": "map az|ru|en -> {title:string:1..120,description:string<=5000,rules:string[] max30, hər bənd <=500}",
         "amenities": "string[] allowlist",
         "cover_media_id": "uuid|null",
-        "media_ids": "uuid[] max40",
+        "media_ids": "unique uuid[] max40; seçim sırası saxlanılır",
         "area_label": "string<=180",
         "room_count": "integer>=0",
         "bed_count": "integer>=0",

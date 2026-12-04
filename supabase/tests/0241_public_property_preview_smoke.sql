@@ -34,7 +34,7 @@ insert into app_private.properties(id,owner_account_id,name,area,private_address
   max_guests,default_check_in,default_check_out,nightly_rate_minor) values
  ('02410300-0000-4000-8000-000000000001','02410200-0000-4000-8000-000000000001','Sea House','Bakı','PRIVATE STREET 9',2,3,5,'15:30','11:30',12500),
  ('02410300-0000-4000-8000-000000000002','02410200-0000-4000-8000-000000000001','Expired Home','Şəki','PRIVATE ROAD 4',1,1,2,'14:00','12:00',5000),
- ('02410300-0000-4000-8000-000000000003','02410200-0000-4000-8000-000000000001','No Page Home','Quba','PRIVATE LANE 3',1,2,3,'14:00','12:00',7000),
+ ('02410300-0000-4000-8000-000000000003','02410200-0000-4000-8000-000000000001','Default-Off Home','Quba','PRIVATE LANE 3',1,2,3,'14:00','12:00',7000),
  ('02410300-0000-4000-8000-000000000004','02410200-0000-4000-8000-000000000002','Other Tenant Home','Bakı','PRIVATE AVENUE 6',1,1,2,'14:00','12:00',6000),
  ('02410300-0000-4000-8000-000000000005','02410200-0000-4000-8000-000000000001','Archived Home','Lənkəran','PRIVATE STREET 1',1,1,2,'14:00','12:00',6000);
 update app_private.properties set archived_at=now()
@@ -51,9 +51,8 @@ insert into app_private.property_memberships(owner_account_id,property_id,user_i
  ('02410200-0000-4000-8000-000000000001','02410300-0000-4000-8000-000000000003','02410000-0000-4000-8000-000000000002','daily','02410000-0000-4000-8000-000000000001'),
  ('02410200-0000-4000-8000-000000000001','02410300-0000-4000-8000-000000000001','02410000-0000-4000-8000-000000000003','full','02410000-0000-4000-8000-000000000001'),
  ('02410200-0000-4000-8000-000000000001','02410300-0000-4000-8000-000000000005','02410000-0000-4000-8000-000000000002','daily','02410000-0000-4000-8000-000000000001');
-insert into app_private.public_pages(owner_account_id,property_id,slug,enabled,show_dates,show_price,show_map,published_snapshot)
-values ('02410200-0000-4000-8000-000000000001','02410300-0000-4000-8000-000000000001',
-  'sea-house-public-0241',false,false,true,false,'{}'::jsonb);
+update app_private.public_pages set slug='sea-house-public-0241',show_price=true
+where property_id='02410300-0000-4000-8000-000000000001';
 
 insert into app_private.media_assets(id,owner_account_id,property_id,classification,bucket,object_key,mime,size_bytes,state,created_at,updated_at)
 values
@@ -107,11 +106,11 @@ set local request.jwt.claim.sub='02410000-0000-4000-8000-000000000002';
 set local request.jwt.claims='{"sub":"02410000-0000-4000-8000-000000000002","session_id":"02410100-0000-4000-8000-000000000002"}';
 do $$ declare v jsonb; begin
   v:=api.get_public_property_preview('02410300-0000-4000-8000-000000000003');
-  if v->>'public_id'<>'preview-only-page' or v->>'dates_enabled'<>'false'
+  if v->>'public_id' !~ '^[0-9a-f]{48}$' or v->>'dates_enabled'<>'false'
      or v->>'price_enabled'<>'false' or v->>'show_map'<>'false'
      or v->>'nightly_minor' is not null or jsonb_array_length(v->'media')<>1
      or v#>>'{media,0,id}'<>'02410400-0000-4000-8000-000000000007' then
-    raise exception 'daily manager default-off/no-page preview mismatch: %',v;
+    raise exception 'daily manager initial-off preview mismatch: %',v;
   end if;
 end $$;
 reset role;
@@ -190,7 +189,8 @@ reset role;
 
 -- Reads must not create a public page, publish content, or change media/property versions.
 do $$ begin
-  if (select count(*) from app_private.public_pages where property_id='02410300-0000-4000-8000-000000000003')<>0
+  if (select count(*) from app_private.public_pages where property_id='02410300-0000-4000-8000-000000000003'
+      and version=1 and not enabled and published_snapshot='{}'::jsonb)<>1
      or (select version from app_private.properties where id='02410300-0000-4000-8000-000000000001')<>1
      or (select version from app_private.public_pages where property_id='02410300-0000-4000-8000-000000000001')<>1
      or exists (select 1 from app_private.media_assets
