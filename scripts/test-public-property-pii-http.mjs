@@ -331,7 +331,9 @@ try {
 
   const html = await htmlAt(visible.slug, { headers: crawler });
   assert.equal(await htmlAt(visible.slug, { headers: flight }), html, "RSC request receives only the standalone public HTML");
-  assert.doesNotMatch(html, /<script|text\/x-component|__next_f|app-shell/);
+  const allowedModule = '<script type="module" src="/stay-selector.mjs"></script>';
+  assert.ok(html.includes(allowedModule));
+  assert.doesNotMatch(html.replace(allowedModule, ""), /<script|text\/x-component|__next_f|app-shell/);
   const image = await fetch(base + photoRoute(visible.slug));
   assert.equal(image.status, 200);
   publicHeaders(image);
@@ -349,11 +351,24 @@ try {
 
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 320, height: 760 } });
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
   assert.equal((await page.goto(base + route(visible.slug))).status(), 200);
   await page.getByRole("heading", { level: 1, name: title }).waitFor();
   await page.waitForFunction(() => document.querySelector("main img")?.naturalWidth === 20);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   noPrivate(await page.content(), "rendered mobile DOM");
+
+  await page.waitForFunction((date) =>
+    [...document.querySelector("select[name=arrival]").options].some((option) => option.value === date), from);
+  await page.locator("select[name=arrival]").selectOption(from);
+  await page.locator("select[name=departure]").selectOption(booked);
+  await page.getByText("Cəmi 123,45 ₼", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Tarixləri kopyala" }).click();
+  await page.getByText("Tarixlər kopyalandı.", { exact: true }).waitFor();
+  const copiedStay = await page.evaluate(() => navigator.clipboard.readText());
+  assert.equal(copiedStay, [title, base + route(visible.slug), `Giriş ${from}`, `Çıxış ${booked}`, "Gecə sayı 1"].join("\n"));
+  noPrivate(copiedStay, "public stay clipboard");
+
   const { documentOg, crawlerOg } = await page.evaluate((crawlerHtml) => {
     const readOg = (doc) => Array.from(doc.querySelectorAll('head meta[property^="og:"]'), (item) =>
       [item.getAttribute("property"), item.getAttribute("content")]);

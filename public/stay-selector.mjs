@@ -81,17 +81,18 @@ function mount(panel) {
           feedback.textContent = words.changed;
           return null;
         }
-        if (price.status === 404) feedback.textContent = words.noPrice;
-        else {
-          if (!price.ok) throw new Error("quote_unavailable");
-          const { data: quote } = await price.json();
-          if (signal.aborted) return null;
-          if (quote.check_in !== check_in || quote.check_out !== check_out || quote.nights !== nights ||
-              !Number.isSafeInteger(quote.total_minor) || quote.total_minor < 0 ||
-              quote.currency !== "AZN" || quote.creates_reservation !== false) throw new Error("quote_invalid");
-          const cents = String(quote.total_minor % 100).padStart(2, "0");
-          offer.textContent = `${words.total} ${currency.format(Math.floor(quote.total_minor / 100))},${cents} ₼`;
+        if (price.status === 404) {
+          feedback.textContent = words.noPrice;
+          return null;
         }
+        if (!price.ok) throw new Error("quote_unavailable");
+        const { data: quote } = await price.json();
+        if (signal.aborted) return null;
+        if (quote.check_in !== check_in || quote.check_out !== check_out || quote.nights !== nights ||
+            !Number.isSafeInteger(quote.total_minor) || quote.total_minor < 0 ||
+            quote.currency !== "AZN" || quote.creates_reservation !== false) throw new Error("quote_invalid");
+        const cents = String(quote.total_minor % 100).padStart(2, "0");
+        offer.textContent = `${words.total} ${currency.format(Math.floor(quote.total_minor / 100))},${cents} ₼`;
       }
       copy.disabled = false;
       return { check_in, check_out, nights };

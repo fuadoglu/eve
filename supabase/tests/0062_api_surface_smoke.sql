@@ -20,6 +20,7 @@ begin
       'api.list_guide_draft_media(uuid)'::regprocedure,
       'api.get_property_finance_summary(uuid,date,date)'::regprocedure,
       'api.read_public_availability_for_server(text,date,date)'::regprocedure,
+      'api.quote_public_stay_for_server(text,date,date)'::regprocedure,
       'api.get_public_page_settings(uuid)'::regprocedure,
       'api.get_public_page_content_context(uuid)'::regprocedure,
       'api.update_public_page_settings(uuid,jsonb,text)'::regprocedure,
@@ -95,11 +96,13 @@ begin
       or (p.oid in ('api.get_published_property_for_server(text,text)'::regprocedure,
                     'api.get_published_property_photo_for_server(text,uuid)'::regprocedure)
           and p.proowner <> 'public_page_reader'::regrole)
-      or (p.oid = 'api.read_public_availability_for_server(text,date,date)'::regprocedure
+      or (p.oid in ('api.read_public_availability_for_server(text,date,date)'::regprocedure,
+                    'api.quote_public_stay_for_server(text,date,date)'::regprocedure)
           and p.proowner <> 'public_availability_reader'::regrole)
       or (p.oid not in ('api.is_my_session_active()'::regprocedure,'api.revoke_my_sessions()'::regprocedure,
                        'api.claim_media_cleanup_for_server(integer)'::regprocedure,
                        'api.read_public_availability_for_server(text,date,date)'::regprocedure,
+                       'api.quote_public_stay_for_server(text,date,date)'::regprocedure,
                        'api.get_published_property_for_server(text,text)'::regprocedure,
                        'api.get_published_property_photo_for_server(text,uuid)'::regprocedure,
                        'api.complete_media_cleanup_for_server(uuid,uuid)'::regprocedure)
@@ -198,6 +201,7 @@ begin
       or has_function_privilege('service_role',p.oid,'EXECUTE') is distinct from
         (p.oid in ('api.transition_task(uuid,integer,text,text,text,text,uuid[],text)'::regprocedure,
                    'api.read_public_availability_for_server(text,date,date)'::regprocedure,
+                   'api.quote_public_stay_for_server(text,date,date)'::regprocedure,
                    'api.get_published_property_for_server(text,text)'::regprocedure,
                    'api.get_published_property_photo_for_server(text,uuid)'::regprocedure,
                    'api.finalize_media_upload_for_server(uuid,uuid,text,bigint,integer,text,text)'::regprocedure,
@@ -221,6 +225,7 @@ begin
       or has_function_privilege('authenticated',p.oid,'EXECUTE') is distinct from
         (p.oid not in ('api.create_task_link(uuid,uuid,uuid,text,text,text,timestamptz)'::regprocedure,
                        'api.read_public_availability_for_server(text,date,date)'::regprocedure,
+                       'api.quote_public_stay_for_server(text,date,date)'::regprocedure,
                        'api.get_published_property_for_server(text,text)'::regprocedure,
                        'api.get_published_property_photo_for_server(text,uuid)'::regprocedure,
       'api.revoke_task_link(uuid,uuid,uuid)'::regprocedure,
@@ -247,7 +252,7 @@ begin
   select count(*) into mismatch_count
   from pg_proc p
   where p.pronamespace='api'::regnamespace;
-  if mismatch_count <> 73 then
+  if mismatch_count <> 74 then
     raise exception 'api RPC inventory changed: %', mismatch_count;
   end if;
 
