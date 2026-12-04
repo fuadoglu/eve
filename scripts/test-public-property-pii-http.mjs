@@ -7,7 +7,6 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { chromium } from "playwright";
 import sharp from "sharp";
-import { finalizeMediaUpload } from "../src/modules/media/supabase-media-finalizer.ts";
 
 // Run on a fresh Supabase stack. Immutable reservation history stays in the
 // disposable fixture database until the caller tears down the whole stack.
@@ -262,7 +261,7 @@ try {
   assert.equal((await authenticated(settings, managerActor, "PATCH", { expected_version: 1, enabled: true })).status, 404);
   assert.equal((await authenticated(settings + "/rotate", managerActor, "POST", { expected_version: 1 })).status, 404);
   assert.equal((await authenticated(settings, ownerActor, "PATCH", { expected_version: 1, enabled: true })).status, 422);
-  const finalized = await finalizeMediaUpload({ actorUserId: ownerActor.id, mediaId: media, idempotencyKey: randomUUID() });
+  const finalized = await success(await authenticated(`/api/v1/media/${media}/finalize`, ownerActor, "POST", {}));
   assert.equal(finalized.status, "validated");
 
   const safePhoto = await bucket.download(derivative);

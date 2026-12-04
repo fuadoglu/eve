@@ -19,9 +19,10 @@ export async function handleMediaFinalize(
   mediaId: string,
   sessionProvider: SessionProvider,
   finalize: MediaFinalizeOperation,
+  appUrl: URL,
 ): Promise<Response> {
   if (!isUuid(mediaId)) return errorResponse(400, "VALIDATION_ERROR", "Fayl identifikatoru düzgün deyil.");
-  const bodyResult = await parseEmptyJson(request);
+  const bodyResult = await parseEmptyJson(request, appUrl);
   if (!bodyResult.ok) {
     if (bodyResult.status === 403) return errorResponse(403, "FORBIDDEN", "Sorğu bu mənbədən qəbul edilmir.");
     return errorResponse(bodyResult.status, "VALIDATION_ERROR", "Sorğu forması düzgün deyil.");
@@ -46,12 +47,10 @@ export async function handleMediaFinalize(
   }
 }
 
-async function parseEmptyJson(request: Request): Promise<{ ok: true } | { ok: false; status: 400 | 403 | 422 }> {
-  const origin = request.headers.get("origin");
-  if (origin === null) return { ok: false, status: 403 };
-  try {
-    if (new URL(origin).origin !== new URL(request.url).origin) return { ok: false, status: 403 };
-  } catch { return { ok: false, status: 403 }; }
+async function parseEmptyJson(request: Request, appUrl: URL): Promise<{ ok: true } | { ok: false; status: 400 | 403 | 422 }> {
+  if (request.headers.get("origin") !== appUrl.origin || request.headers.get("host") !== appUrl.host) {
+    return { ok: false, status: 403 };
+  }
   if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
     return { ok: false, status: 400 };
   }

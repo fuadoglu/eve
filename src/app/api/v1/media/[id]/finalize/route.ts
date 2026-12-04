@@ -1,3 +1,4 @@
+import { getAppBaseUrl } from "@/lib/env/supabase-public";
 import { handleMediaFinalize } from "../../../../../../modules/media/media-handlers.ts";
 import { finalizeMediaUpload } from "../../../../../../modules/media/supabase-media-finalizer.ts";
 
@@ -9,7 +10,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   try {
     const { createSupabaseSessionProvider } = await import("../../../../../../modules/identity/supabase-auth-provider.ts");
     const session = await createSupabaseSessionProvider();
-    return handleMediaFinalize(request, id, session, finalizeMediaUpload);
+    return handleMediaFinalize(request, id, session, finalizeMediaUpload, new URL(getAppBaseUrl().url));
   } catch {
     return new Response(JSON.stringify({
       error: { code: "PROVIDER_UNAVAILABLE", message: "Media xidməti hazırda əlçatan deyil.", request_id: crypto.randomUUID() },

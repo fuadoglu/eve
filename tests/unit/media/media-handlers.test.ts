@@ -7,6 +7,7 @@ import { MediaValidationError } from "../../../src/modules/media/media-validatio
 import { readBoundedMediaResponse, type MediaFinalizeResult } from "../../../src/modules/media/supabase-media-finalizer.ts";
 
 const mediaId = "a0222300-0000-4000-8000-000000000011";
+const appUrl = new URL("https://eve.example");
 const result: MediaFinalizeResult = {
   id: mediaId,
   property_id: "a0222200-0000-4000-8000-000000000011",
@@ -29,11 +30,12 @@ function session(userId: string | null): SessionProvider {
   };
 }
 
-function request(options: { origin?: string; key?: string; body?: string } = {}): Request {
-  return new Request("https://eve.example/api/v1/media/a0222300-0000-4000-8000-000000000011/finalize", {
+function request(options: { origin?: string; host?: string; requestUrl?: string; key?: string; body?: string } = {}): Request {
+  return new Request(options.requestUrl ?? `https://eve.example/api/v1/media/${mediaId}/finalize`, {
     method: "POST",
     headers: {
-      origin: options.origin ?? "https://eve.example",
+      origin: options.origin ?? appUrl.origin,
+      host: options.host ?? appUrl.host,
       "content-type": "application/json",
       "idempotency-key": options.key ?? "media-finalize-key-0001",
     },
@@ -49,7 +51,7 @@ test("finalize handler returns success only after server operation acknowledges"
     assert.equal(input.mediaId, mediaId);
     assert.equal(input.idempotencyKey, "media-finalize-key-0001");
     return result;
-  });
+  }, appUrl);
   assert.equal(called, true);
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "private, no-store");
@@ -59,10 +61,20 @@ test("finalize handler returns success only after server operation acknowledges"
 test("rejects foreign origins, non-empty bodies and invalid idempotency keys before provider calls", async () => {
   let calls = 0;
   const finalize = async () => { calls++; return result; };
-  assert.equal((await handleMediaFinalize(request({ origin: "https://attacker.example" }), mediaId, session("actor-1"), finalize)).status, 403);
-  assert.equal((await handleMediaFinalize(request({ body: JSON.stringify({ actor_id: "forged" }) }), mediaId, session("actor-1"), finalize)).status, 422);
-  assert.equal((await handleMediaFinalize(request({ key: "short" }), mediaId, session("actor-1"), finalize)).status, 400);
+  assert.equal((await handleMediaFinalize(request({ origin: "https://attacker.example" }), mediaId, session("actor-1"), finalize, appUrl)).status, 403);
+  assert.equal((await handleMediaFinalize(request({ body: JSON.stringify({ actor_id: "forged" }) }), mediaId, session("actor-1"), finalize, appUrl)).status, 422);
+  assert.equal((await handleMediaFinalize(request({ key: "short" }), mediaId, session("actor-1"), finalize, appUrl)).status, 400);
   assert.equal(calls, 0);
+});
+
+test("validates the configured app authority when Next normalizes request.url", async () => {
+  const requestUrl = `http://localhost:4184/api/v1/media/${mediaId}/finalize`;
+  const localApp = new URL("http://127.0.0.1:4184");
+  const localRequest = { requestUrl, origin: localApp.origin, host: localApp.host };
+  const finalize = async () => result;
+  assert.equal((await handleMediaFinalize(request(localRequest), mediaId, session("actor-1"), finalize, localApp)).status, 200);
+  assert.equal((await handleMediaFinalize(request({ ...localRequest, host: "other.example" }), mediaId,
+    session("actor-1"), finalize, localApp)).status, 403);
 });
 
 test("maps unauthenticated sessions and byte validation failures to safe API errors", async () => {
@@ -70,12 +82,12 @@ test("maps unauthenticated sessions and byte validation failures to safe API err
     ...session(null),
     async getCurrentUserId() { throw new SessionUnauthorizedError(); },
   };
-  let response = await handleMediaFinalize(request(), mediaId, unauthorized, async () => result);
+  let response = await handleMediaFinalize(request(), mediaId, unauthorized, async () => result, appUrl);
   assert.equal(response.status, 401);
 
   response = await handleMediaFinalize(request(), mediaId, session("actor-1"), async () => {
     throw new MediaValidationError("mime_mismatch");
-  });
+  }, appUrl);
   assert.equal(response.status, 422);
   const payload = await response.json() as { error: { message: string } };
   assert.doesNotMatch(payload.error.message, /bucket|object_key|sha/i);
