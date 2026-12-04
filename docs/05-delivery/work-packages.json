@@ -2161,7 +2161,7 @@
       "parent_issue": 31,
       "milestone": "M5",
       "title": "Guide blokları və locale draft",
-      "status": "backlog",
+      "status": "in_progress",
       "depends_on": [
         "EVE-009.3",
         "EVE-022.3"
