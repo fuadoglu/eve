@@ -14,6 +14,7 @@ begin
   where p.pronamespace='api'::regnamespace
     and (p.oid not in (
       'api.has_property_capability(uuid,text)'::regprocedure,
+      'api.get_public_property_preview(uuid)'::regprocedure,
       'api.read_current_reservation(uuid)'::regprocedure,
       'api.list_visible_property_summaries(uuid,integer)'::regprocedure,
       'api.list_calendar_property_options(uuid,integer)'::regprocedure,
@@ -43,6 +44,7 @@ begin
       'api.transition_task(uuid,integer,text,text,text,text,uuid[],text)'::regprocedure,
       'api.finalize_media_upload_for_server(uuid,uuid,text,bigint,integer,text,text)'::regprocedure,
       'api.finalize_public_photo_for_server(uuid,uuid,text,bigint,text,text)'::regprocedure,
+      'api.get_public_preview_photo_for_server(uuid,uuid)'::regprocedure,
       'api.claim_media_cleanup_for_server(integer)'::regprocedure,
       'api.complete_media_cleanup_for_server(uuid,uuid)'::regprocedure,
       'api.get_media_finalize_source_for_server(uuid,uuid,text)'::regprocedure,
@@ -104,6 +106,7 @@ begin
       'api.transition_task(uuid,integer,text,text,text,text,uuid[],text)'::regprocedure,
       'api.finalize_media_upload_for_server(uuid,uuid,text,bigint,integer,text,text)'::regprocedure,
       'api.finalize_public_photo_for_server(uuid,uuid,text,bigint,text,text)'::regprocedure,
+      'api.get_public_preview_photo_for_server(uuid,uuid)'::regprocedure,
       'api.claim_media_cleanup_for_server(integer)'::regprocedure,
       'api.complete_media_cleanup_for_server(uuid,uuid)'::regprocedure,
       'api.get_media_finalize_source_for_server(uuid,uuid,text)'::regprocedure,
@@ -142,6 +145,7 @@ begin
       'api.transition_task(uuid,integer,text,text,text,text,uuid[],text)'::regprocedure,
       'api.finalize_media_upload_for_server(uuid,uuid,text,bigint,integer,text,text)'::regprocedure,
       'api.finalize_public_photo_for_server(uuid,uuid,text,bigint,text,text)'::regprocedure,
+      'api.get_public_preview_photo_for_server(uuid,uuid)'::regprocedure,
       'api.claim_media_cleanup_for_server(integer)'::regprocedure,
       'api.complete_media_cleanup_for_server(uuid,uuid)'::regprocedure,
       'api.get_media_finalize_source_for_server(uuid,uuid,text)'::regprocedure,
@@ -163,6 +167,7 @@ begin
         (p.oid in ('api.transition_task(uuid,integer,text,text,text,text,uuid[],text)'::regprocedure,
                    'api.finalize_media_upload_for_server(uuid,uuid,text,bigint,integer,text,text)'::regprocedure,
                    'api.finalize_public_photo_for_server(uuid,uuid,text,bigint,text,text)'::regprocedure,
+                   'api.get_public_preview_photo_for_server(uuid,uuid)'::regprocedure,
                    'api.claim_media_cleanup_for_server(integer)'::regprocedure,
                    'api.complete_media_cleanup_for_server(uuid,uuid)'::regprocedure,
                    'api.get_media_finalize_source_for_server(uuid,uuid,text)'::regprocedure,
@@ -185,6 +190,7 @@ begin
       'api.transition_scoped_task_for_server(text,integer,text,text,text,text,uuid[],jsonb)'::regprocedure,
       'api.finalize_media_upload_for_server(uuid,uuid,text,bigint,integer,text,text)'::regprocedure,
       'api.finalize_public_photo_for_server(uuid,uuid,text,bigint,text,text)'::regprocedure,
+      'api.get_public_preview_photo_for_server(uuid,uuid)'::regprocedure,
       'api.claim_media_cleanup_for_server(integer)'::regprocedure,
       'api.complete_media_cleanup_for_server(uuid,uuid)'::regprocedure,
                        'api.get_media_finalize_source_for_server(uuid,uuid,text)'::regprocedure,
@@ -203,7 +209,7 @@ begin
   select count(*) into mismatch_count
   from pg_proc p
   where p.pronamespace='api'::regnamespace;
-  if mismatch_count <> 57 then
+  if mismatch_count <> 59 then
     raise exception 'api RPC inventory changed: %', mismatch_count;
   end if;
 

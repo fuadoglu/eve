@@ -69,7 +69,7 @@ export async function handleAuthenticatedMediaContent(request: Request, mediaId:
     const signature = await verifyProxyRequest(request, mediaId, signingSecret, "account");
     if (!signature) return errorResponse(404, "NOT_FOUND");
     const source = await resolve(actorId, mediaId);
-    return streamSource(source, await fetchObject(source));
+    return streamAuthorizedMedia(source, await fetchObject(source));
   } catch (error) { return mapError(error); }
 }
 
@@ -82,7 +82,7 @@ export async function handleScopedMediaContent(request: Request, token: string, 
     const signature = await verifyProxyRequest(request, mediaId, signingSecret, tokenHash);
     if (!signature) return errorResponse(404, "NOT_FOUND");
     const source = await resolve(tokenHash, mediaId);
-    return streamSource(source, await fetchObject(source));
+    return streamAuthorizedMedia(source, await fetchObject(source));
   } catch (error) { return mapError(error); }
 }
 
@@ -95,7 +95,7 @@ async function verifyProxyRequest(request: Request, mediaId: string, secret: str
     signingSecret: secret, scopeHash });
 }
 
-function streamSource(source: MediaAccessSource, upstream: Response): Response {
+export function streamAuthorizedMedia(source: MediaAccessSource, upstream: Response): Response {
   const upstreamLength = upstream.headers.get("content-length");
   if (!upstream.body || upstream.status !== 200 || !upstreamLength
       || !/^\d+$/.test(upstreamLength) || Number(upstreamLength) !== source.size_bytes) {
