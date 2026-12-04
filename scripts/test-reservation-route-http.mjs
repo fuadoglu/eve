@@ -414,7 +414,7 @@ try {
   assert.deepEqual(new Set((await eligibleResponse.json()).properties.map(({ id }) => id)), new Set([propertyId, lostProperty.id]));
   await page.getByRole("combobox", { name: "Ev", exact: true }).selectOption(propertyId);
   await page.getByLabel("Məbləğ (AZN)", { exact: true }).fill("10,01");
-  await page.getByLabel("Kateqoriya").selectOption("cleaning");
+  await page.getByRole("group", { name: "Xərc məlumatı" }).getByLabel("Kateqoriya").selectOption("cleaning");
   await page.getByRole("checkbox", { name: "Bölüşdür" }).check();
   await page.getByLabel(/E2E test home/).fill("5,01");
   await page.getByLabel(/E2E yeni ev/).fill("4");
