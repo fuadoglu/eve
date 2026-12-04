@@ -1552,7 +1552,7 @@
       "parent_issue": 24,
       "milestone": "M3",
       "title": "Sum/cross-owner/paid-state sınağı",
-      "status": "backlog",
+      "status": "in_progress",
       "depends_on": [
         "EVE-016.2"
       ],
