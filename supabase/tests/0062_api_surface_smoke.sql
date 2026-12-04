@@ -15,6 +15,9 @@ begin
     and (p.oid not in (
       'api.has_property_capability(uuid,text)'::regprocedure,
       'api.get_public_property_preview(uuid)'::regprocedure,
+      'api.list_guides(uuid,uuid,integer)'::regprocedure,
+      'api.get_guide_locale(uuid,text)'::regprocedure,
+      'api.list_guide_draft_media(uuid)'::regprocedure,
       'api.read_current_reservation(uuid)'::regprocedure,
       'api.list_visible_property_summaries(uuid,integer)'::regprocedure,
       'api.list_calendar_property_options(uuid,integer)'::regprocedure,
@@ -28,6 +31,8 @@ begin
       'api.revoke_my_sessions()'::regprocedure,
       'api.create_property(text,text,text)'::regprocedure,
       'api.create_property_idempotent(text,text,text,text)'::regprocedure,
+      'api.create_guide(jsonb,text)'::regprocedure,
+      'api.save_guide_locale(uuid,text,jsonb,text)'::regprocedure,
       'api.get_inventory(uuid)'::regprocedure,
       'api.create_room(uuid,text,integer)'::regprocedure,
       'api.create_inventory_item(uuid,uuid,text,numeric,text,text,numeric,bigint,date,date,text,text,text,uuid[])'::regprocedure,
@@ -86,6 +91,8 @@ begin
       or (p.oid not in ('api.revoke_my_sessions()'::regprocedure,
                         'api.create_property(text,text,text)'::regprocedure,
                         'api.create_property_idempotent(text,text,text,text)'::regprocedure,
+                        'api.create_guide(jsonb,text)'::regprocedure,
+                        'api.save_guide_locale(uuid,text,jsonb,text)'::regprocedure,
                         'api.create_room(uuid,text,integer)'::regprocedure,
                         'api.create_inventory_item(uuid,uuid,text,numeric,text,text,numeric,bigint,date,date,text,text,text,uuid[])'::regprocedure,
                         'api.apply_inventory_template(uuid,text,text)'::regprocedure,
@@ -125,6 +132,8 @@ begin
       or (p.oid in ('api.revoke_my_sessions()'::regprocedure,
                     'api.create_property(text,text,text)'::regprocedure,
                     'api.create_property_idempotent(text,text,text,text)'::regprocedure,
+                    'api.create_guide(jsonb,text)'::regprocedure,
+                    'api.save_guide_locale(uuid,text,jsonb,text)'::regprocedure,
                     'api.create_room(uuid,text,integer)'::regprocedure,
                     'api.create_inventory_item(uuid,uuid,text,numeric,text,text,numeric,bigint,date,date,text,text,text,uuid[])'::regprocedure,
                     'api.apply_inventory_template(uuid,text,text)'::regprocedure,
@@ -209,7 +218,7 @@ begin
   select count(*) into mismatch_count
   from pg_proc p
   where p.pronamespace='api'::regnamespace;
-  if mismatch_count <> 59 then
+  if mismatch_count <> 64 then
     raise exception 'api RPC inventory changed: %', mismatch_count;
   end if;
 

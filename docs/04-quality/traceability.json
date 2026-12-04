@@ -466,6 +466,7 @@
         "getGuideLocale",
         "getMediaAccess",
         "getScopedMediaAccess",
+        "listGuideDraftMedia",
         "listGuides",
         "publishGuideLocale",
         "readAuthenticatedMediaContent",
