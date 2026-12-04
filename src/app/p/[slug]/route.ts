@@ -14,7 +14,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
     if (!property) return htmlResponse(renderPublicStatus(
       "Səhifə mövcud deyil", "Bu keçid üzrə ictimai təqdimat tapılmadı.",
     ), 404);
-    return htmlResponse(renderPublishedProperty(property), 200);
+    return htmlResponse(renderPublishedProperty(property), 200, property.dates_enabled);
   } catch {
     return htmlResponse(renderPublicStatus(
       "Səhifə hazırda əlçatan deyil", "Bir az sonra yenidən cəhd edin.",
@@ -22,10 +22,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   }
 }
 
-function htmlResponse(body: string, status: number): Response {
+function htmlResponse(body: string, status: number, interactive = false): Response {
   return new Response(body, { status, headers: {
     ...PUBLISHED_HEADERS,
     "Content-Type": "text/html; charset=utf-8",
-    "Content-Security-Policy": PUBLIC_DOCUMENT_CSP,
+    "Content-Security-Policy": interactive
+      ? `${PUBLIC_DOCUMENT_CSP}; script-src 'self'; connect-src 'self'`
+      : PUBLIC_DOCUMENT_CSP,
   } });
 }

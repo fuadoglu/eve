@@ -278,6 +278,12 @@ try {
     approximate_lat: 40.4181, approximate_lng: 49.8821,
   }));
   assert.equal(draft.title, title);
+  for (const [index, locale] of ["ru", "en"].entries()) {
+    await await success(await authenticated(content, managerActor, "PUT", {
+      expected_version: 2 + index,
+      locale, title, description,
+    }));
+  }
   assert.deepEqual(await missing(initial.slug), unknown, "staged page and photo remain unavailable");
 
   const [from, booked, checkout, blockStart, afterBlock, to] = JSON.parse(sql(
@@ -286,7 +292,7 @@ try {
   const availabilityQuery = new URLSearchParams({ from, to });
   const availabilityUrl = (slug) => `${base}${projectJson(slug)}/availability?${availabilityQuery}`;
 
-  let visible = await savedSettings(ownerActor, 2, { enabled: true });
+  let visible = await savedSettings(ownerActor, 4, { enabled: true });
   const unexposed = await jsonAt(projectJson(visible.slug));
   assert.equal(unexposed.price_enabled, false);
   assert.equal(unexposed.dates_enabled, false);
@@ -331,7 +337,9 @@ try {
 
   const html = await htmlAt(visible.slug, { headers: crawler });
   assert.equal(await htmlAt(visible.slug, { headers: flight }), html, "RSC request receives only the standalone public HTML");
-  assert.doesNotMatch(html, /<script|text\/x-component|__next_f|app-shell/);
+  const allowedModule = '<script type="module" src="/stay-selector.mjs"></script>';
+  assert.ok(html.includes(allowedModule));
+  assert.doesNotMatch(html.replace(allowedModule, ""), /<script|text\/x-component|__next_f|app-shell/);
   const image = await fetch(base + photoRoute(visible.slug));
   assert.equal(image.status, 200);
   publicHeaders(image);
@@ -349,11 +357,24 @@ try {
 
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 320, height: 760 } });
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
   assert.equal((await page.goto(base + route(visible.slug))).status(), 200);
   await page.getByRole("heading", { level: 1, name: title }).waitFor();
   await page.waitForFunction(() => document.querySelector("main img")?.naturalWidth === 20);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   noPrivate(await page.content(), "rendered mobile DOM");
+
+  await page.waitForFunction((date) =>
+    [...document.querySelector("select[name=arrival]").options].some((option) => option.value === date), from);
+  await page.locator("select[name=arrival]").selectOption(from);
+  await page.locator("select[name=departure]").selectOption(booked);
+  await page.getByText("Cəmi 123,45 ₼", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Tarixləri kopyala" }).click();
+  await page.getByText("Tarixlər kopyalandı.", { exact: true }).waitFor();
+  const copiedStay = await page.evaluate(() => navigator.clipboard.readText());
+  assert.equal(copiedStay, [title, base + route(visible.slug), `Giriş ${from}`, `Çıxış ${booked}`, "Gecə sayı 1"].join("\n"));
+  noPrivate(copiedStay, "public stay clipboard");
+
   const { documentOg, crawlerOg } = await page.evaluate((crawlerHtml) => {
     const readOg = (doc) => Array.from(doc.querySelectorAll('head meta[property^="og:"]'), (item) =>
       [item.getAttribute("property"), item.getAttribute("content")]);
@@ -368,6 +389,16 @@ try {
   assert.doesNotMatch(JSON.stringify(crawlerOg), /OG-LIMIT-TAIL-0243|Approved map label/);
   assert.ok(await page.getByText(label, { exact: true }).isVisible());
   assert.ok(await page.getByText("Gecəlik qiymət", { exact: true }).isVisible());
+
+  for (const [locale, expected] of [["ru", "Итого 123,45 AZN"], ["en", "Total AZN 123.45"]]) {
+    assert.equal((await page.goto(base + route(visible.slug) + "?locale=" + locale)).status(), 200);
+    assert.equal(await page.locator("html").getAttribute("lang"), locale);
+    await page.waitForFunction((date) =>
+      [...document.querySelector("select[name=arrival]").options].some((option) => option.value === date), from);
+    await page.locator("select[name=arrival]").selectOption(from);
+    await page.locator("select[name=departure]").selectOption(booked);
+    await page.getByText(expected, { exact: true }).waitFor();
+  }
 
   const sitemap = await fetch(base + "/sitemap.xml");
   assert.ok([200, 404].includes(sitemap.status));

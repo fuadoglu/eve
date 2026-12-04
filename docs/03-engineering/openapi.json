@@ -6930,7 +6930,7 @@
       "post": {
         "operationId": "quotePublicStay",
         "summary": "Seçilmiş tarixlər üçün qiymət hesabla",
-        "description": "show_price=true; quote yalnız hesabdır, rezervasiya və hold yaratmır. Uyğunluq hər dəfə yenidən yoxlanır.",
+        "description": "Cari dərc edilmiş evin seçilmiş tam gecə intervalı üzrə read-only AZN təklifi. Tarix və qiymət opt-in olduqda son snapshot qiyməti və cari əlçatanlıq yoxlanılır.",
         "tags": [
           "public"
         ],
@@ -6947,7 +6947,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 100,
+              "maxLength": 80,
               "minLength": 16,
               "pattern": "^[A-Za-z0-9_-]+$"
             }
