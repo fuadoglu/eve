@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatAznMinor } from "../reservations/reservation-contract.ts";
 import { isExpenseUuid, parseRecurringExpense, type ExpensePropertyOption, type RecurringExpense } from "./expense-entry-contract.ts";
 import { RecurringExpenseForm } from "./recurring-expense-form.tsx";
@@ -8,10 +8,18 @@ import styles from "./expense-entry.module.css";
 
 type Page = { items: RecurringExpense[]; after: string | null };
 
-export function RecurringExpenseList({ properties }: { properties: ExpensePropertyOption[] }) {
-  const [property, setProperty] = useState(properties[0].id);
-  const [opened, setOpened] = useState(false);
-  return <details className={styles.decision} onToggle={(event) => {
+export function RecurringExpenseList({ properties, initialProperty }: {
+  properties: ExpensePropertyOption[];
+  initialProperty?: string;
+}) {
+  const selected = properties.find(({ id }) => id === initialProperty)?.id;
+  const [property, setProperty] = useState(selected ?? properties[0].id);
+  const [opened, setOpened] = useState(Boolean(selected));
+  const section = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (selected && window.location.hash === "#ayliq-planlar") section.current?.scrollIntoView({ block: "start" });
+  }, [selected]);
+  return <details ref={section} id="ayliq-planlar" className={styles.decision} open={selected ? true : undefined} onToggle={(event) => {
     if (event.currentTarget.open) setOpened(true);
   }}>
     <summary>Mövcud aylıq planlar</summary>

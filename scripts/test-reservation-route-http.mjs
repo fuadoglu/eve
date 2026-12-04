@@ -540,7 +540,8 @@ try {
   const recurring = page.getByRole("group", { name: "Aylıq qaralama" });
   await recurring.getByRole("combobox", { name: "Ev", exact: true }).selectOption(propertyId);
   await recurring.getByLabel("Başlıq").fill("Aylıq su");
-  await recurring.getByLabel("Ayın günü").fill("31");
+  const bakuDay = new Intl.DateTimeFormat("en", { day: "numeric", timeZone: "Asia/Baku" }).format(new Date());
+  await recurring.getByLabel("Ayın günü").fill(bakuDay);
   const recurringWait = page.waitForResponse(`${baseUrl}/api/v1/recurring-expenses`);
   await recurring.getByRole("button", { name: "Planı saxla", exact: true }).click();
   const recurringResponse = await recurringWait;
@@ -551,8 +552,12 @@ try {
   assert.equal(recurringDraft.property_id, propertyId);
   await page.getByText("Aylıq xərc planı saxlanıldı. Ödəniş qeydə alınmadı.", { exact: true }).waitFor();
 
-  await page.getByText("Mövcud aylıq planlar", { exact: true }).click();
-  await page.getByRole("combobox", { name: "Planın evi", exact: true }).selectOption(propertyId);
+  await page.goto(`${baseUrl}/today`);
+  const reminderCard = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Aylıq su", exact: true }) });
+  await reminderCard.getByText("Dəyişən məbləğ", { exact: true }).waitFor();
+  await reminderCard.getByRole("link", { name: "Evin aylıq planlarını aç", exact: true }).click();
+  await page.waitForURL(`**/properties/expenses?property_id=${propertyId}#ayliq-planlar`);
+  assert.equal(await page.getByRole("combobox", { name: "Planın evi", exact: true }).inputValue(), propertyId);
   const recurringCard = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Aylıq su", exact: true }) });
   await recurringCard.getByText("Planı dəyiş", { exact: true }).click();
   await recurringCard.getByLabel("Başlıq", { exact: true }).fill("Aylıq elektrik");
@@ -567,6 +572,9 @@ try {
   assert.equal(updatedPlan.enabled, false);
   assert.equal(updatedPlan.version, recurringDraft.version + 1);
   await page.getByRole("heading", { name: "Aylıq elektrik", exact: true }).waitFor();
+  const todayAfterPausing = await context.request.get(`${baseUrl}/api/v1/today`);
+  assert.equal(todayAfterPausing.status(), 200);
+  assert.equal((await todayAfterPausing.json()).data.cards.some((card) => card.target_id === recurringDraft.id), false);
 
   console.log("PASS expense browser E2E: session-required property options, same-owner split, draft exclusion, invalid total, lost response replay, approval and rejection, partial and total ledger payment");
 

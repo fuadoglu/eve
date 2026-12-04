@@ -82,6 +82,8 @@ rent_receipt, rent_refund, deposit_receipt, deposit_return, deposit_to_rent/depo
 
 `updateRecurringExpense` versiya və cari maliyyə icazəsini yoxlayır. Buraxılmış sahə qalır, `fixed_minor: null` planı dəyişən məbləğə keçirir. Ayın günü dəyişəndə və ya plan yenidən aktiv ediləndə ilk tarix təkrar hesablanır. Aktiv ev üzrə iş ekranı planları 30 nəticəlik UUID səhifələri ilə göstərir.
 
+`GET /today` vaxtı çatan aktiv aylıq xərc planını `recurring_expense_due` kartı kimi göstərir. Bu kart yalnız aktiv ev üçün maliyyə idarəetmə icazəsi olan istifadəçiyə çıxır. Ayın seçilən günü yoxdursa, son gün götürülür. Plan məbləği borc və ya faktiki ödəniş cəminə daxil edilmir. Oxuma əməliyyatı planı, xərc uçotunu və bildiriş növbəsini dəyişmir.
+
 ### İnventar
 
 Snapshot otaq/əşya siyahısının həmin andakı dəyişməz nüsxəsidir. Verən/alan ayrı submission-dır. saveAnswers yalnız öz tərəfinin draft-ını versiya ilə dəyişir. complete bütün otaqların explicit ok/problems/unable cavabını yoxlayır; tamamlanmış cavabı overwrite etmir. Correction yeni revision yaradır. Fayllar həmin tokenin property/event tərəfinə bağlıdır.

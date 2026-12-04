@@ -4,6 +4,7 @@ export const TODAY_KINDS = [
   "task",
   "rent_due",
   "expense_due",
+  "recurring_expense_due",
   "subscription",
   "inspection_problem",
 ] as const;
@@ -15,6 +16,7 @@ export const TODAY_ACTIONS = [
   "open_task",
   "confirm_task",
   "open_money",
+  "open_recurring_plans",
   "renew",
   "open_inspection",
 ] as const;
