@@ -1552,7 +1552,7 @@
       "parent_issue": 24,
       "milestone": "M3",
       "title": "Sum/cross-owner/paid-state sınağı",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "EVE-016.2"
       ],
@@ -1573,7 +1573,7 @@
       "out_of_scope": "Parent taskdan kənar modul/refaktor, provider faktının uydurulması, production publish.",
       "done_rule": "Owned fayllar, qəbul sübutu, müstəqil review və merged commit birlikdə olmalıdır.",
       "external_gates": [],
-      "expected_result": "Sum/cross-owner/paid-state sınağı üçün nəzərdə tutulan konkret artefakt mövcuddur; parent qəbul ssenarisinin mənfi və inteqrasiya nəticəsi real sübutla bağlanıb; bağlı xarici gate varsa status blocked qalır.",
+      "expected_result": "Canonical finance hesabatı D56 üzrə təsdiqsiz təklifi xaric edir. 501/500 təsdiqli pay, 166/167 ödəniş hissəsi və scoped GET/UI PR #180 və merged-main CI ilə sübutludur.",
       "parent_acceptance_reference": "AT14; scope/sum constraint"
     },
     {
