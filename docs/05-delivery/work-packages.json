@@ -2313,7 +2313,7 @@
       "parent_issue": 32,
       "milestone": "M5",
       "title": "HTML/JSON/media PII sızma testi",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "EVE-024.2"
       ],
@@ -2334,7 +2334,7 @@
       "out_of_scope": "Parent taskdan kənar modul/refaktor, provider faktının uydurulması, production publish.",
       "done_rule": "Owned fayllar, qəbul sübutu, müstəqil review və merged commit birlikdə olmalıdır.",
       "external_gates": [],
-      "expected_result": "HTML/JSON/media PII sızma testi üçün nəzərdə tutulan konkret artefakt mövcuddur; parent qəbul ssenarisinin mənfi və inteqrasiya nəticəsi real sübutla bağlanıb; bağlı xarici gate varsa status blocked qalır.",
+      "expected_result": "AT22–24 üzrə HTML/JSON/RSC/OG/media PII, exact ünvan razılığı, noindex və neytral unavailable HTTP matrisini PR #178 və merged-main CI təsdiqləyib.",
       "parent_acceptance_reference": "AT22–24 PII audit"
     },
     {
