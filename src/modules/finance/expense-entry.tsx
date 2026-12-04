@@ -6,6 +6,7 @@ import { parseAznMinor, formatAznMinor } from "../reservations/reservation-contr
 import { bakuToday } from "./rent-money-view-model.ts";
 import { expenseCategoryLabels, parseExpensePropertyOption, type ExpensePropertyOption } from "./expense-entry-contract.ts";
 import { parseExpenseProposal, parseExpenseProposalInput, type ExpenseProposalInput } from "./expense-proposal-contract.ts";
+import { RecurringExpenseList } from "./recurring-expense-list.tsx";
 import { RecurringExpenseForm } from "./recurring-expense-form.tsx";
 import styles from "./expense-entry.module.css";
 
@@ -16,6 +17,7 @@ type OptionsState =
 export function ExpenseEntry() {
   const [state, setState] = useState<OptionsState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const [plansRevision, setPlansRevision] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -59,7 +61,10 @@ export function ExpenseEntry() {
   const managed = state.properties.filter(({ can_approve }) => can_approve);
   return <>
     <ExpenseForm properties={state.properties} />
-    {managed.length > 0 && <RecurringExpenseForm properties={managed} />}
+    {managed.length > 0 && <>
+      <RecurringExpenseForm properties={managed} onSaved={() => setPlansRevision((value) => value + 1)} />
+      <RecurringExpenseList key={plansRevision} properties={managed} />
+    </>}
   </>;
 }
 

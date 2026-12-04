@@ -3,7 +3,7 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { getSupabasePublicConfig } from "../../lib/env/supabase-public.ts";
-import { parseExpensePropertyOption, type ExpensePropertyOption, type RecurringExpenseInput } from "./expense-entry-contract.ts";
+import { parseExpensePropertyOption, type ExpensePropertyOption, type RecurringExpenseInput, type RecurringExpensePatch } from "./expense-entry-contract.ts";
 import type { ExpenseListQuery } from "./expense-list-contract.ts";
 import { ExpenseProposalError } from "./expense-proposal-error.ts";
 
@@ -50,6 +50,16 @@ export async function createRecurringExpense(input: RecurringExpenseInput, key: 
     p_property_id: input.property_id, p_category: input.category, p_day_of_month: input.day_of_month,
     p_fixed_minor: input.fixed_minor, p_title: input.title, p_idempotency_key: key,
   });
+}
+
+export async function updateRecurringExpense(id: string, patch: RecurringExpensePatch, key: string): Promise<unknown> {
+  const client = await getActiveClient();
+  return rpc(client, "update_recurring_expense", { p_id: id, p_patch: patch, p_idempotency_key: key });
+}
+
+export async function listRecurringExpensePlans(propertyId: string, afterId: string | null): Promise<unknown> {
+  const client = await getActiveClient();
+  return rpc(client, "list_recurring_expense_plans", { p_property_id: propertyId, p_after_id: afterId });
 }
 
 export async function listExpensePropertyOptions(): Promise<ExpensePropertyOption[]> {

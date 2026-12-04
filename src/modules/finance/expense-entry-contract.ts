@@ -55,3 +55,28 @@ export function parseRecurringExpense(value: unknown) {
       typeof updated_at !== "string" || !Number.isFinite(Date.parse(updated_at))) return null;
   return { ...input, id, enabled, version, created_at, updated_at };
 }
+
+export type RecurringExpense = NonNullable<ReturnType<typeof parseRecurringExpense>>;
+export type RecurringExpensePatch = Partial<Omit<RecurringExpenseInput, "property_id">> & {
+  expected_version: number;
+  enabled?: boolean;
+};
+
+export function isExpenseUuid(value: unknown): value is string {
+  return typeof value === "string" && uuid.test(value.toLowerCase());
+}
+
+export function parseRecurringExpensePatch(value: unknown): RecurringExpensePatch | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value) || Object.keys(value).length < 2 ||
+      Object.keys(value).some((key) => !["expected_version", "category", "day_of_month", "fixed_minor", "title", "enabled"].includes(key))) return null;
+  const fields = value as Record<string, unknown>;
+  const { expected_version, category, day_of_month, fixed_minor, title, enabled } = fields;
+  if (typeof expected_version !== "number" || !Number.isSafeInteger(expected_version) || expected_version < 1 ||
+      ("category" in fields && (typeof category !== "string" || !Object.hasOwn(expenseCategoryLabels, category))) ||
+      ("day_of_month" in fields && (typeof day_of_month !== "number" || !Number.isInteger(day_of_month) || day_of_month < 1 || day_of_month > 31)) ||
+      ("fixed_minor" in fields && fixed_minor !== null &&
+        (typeof fixed_minor !== "number" || !Number.isSafeInteger(fixed_minor) || fixed_minor < 1)) ||
+      ("title" in fields && (typeof title !== "string" || !title.trim() || [...title.trim()].length > 160)) ||
+      ("enabled" in fields && typeof enabled !== "boolean")) return null;
+  return { ...(fields as RecurringExpensePatch), ...(typeof title === "string" ? { title: title.trim() } : {}) };
+}

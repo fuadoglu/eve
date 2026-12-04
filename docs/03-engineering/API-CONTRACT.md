@@ -80,6 +80,8 @@ rent_receipt, rent_refund, deposit_receipt, deposit_return, deposit_to_rent/depo
 
 `createRecurringExpense` aktiv ev üçün aylıq xərc planını saxlayır. İlk tarix Bakı günü üzrə hesablanır. Ay seçilən gündən qısadırsa ayın son günü istifadə olunur. Dəyişən məbləğ `null` qalır. Bu endpoint xərc və ödəniş sətri yaratmır.
 
+`updateRecurringExpense` versiya və cari maliyyə icazəsini yoxlayır. Buraxılmış sahə qalır, `fixed_minor: null` planı dəyişən məbləğə keçirir. Ayın günü dəyişəndə və ya plan yenidən aktiv ediləndə ilk tarix təkrar hesablanır. Aktiv ev üzrə iş ekranı planları 30 nəticəlik UUID səhifələri ilə göstərir.
+
 ### İnventar
 
 Snapshot otaq/əşya siyahısının həmin andakı dəyişməz nüsxəsidir. Verən/alan ayrı submission-dır. saveAnswers yalnız öz tərəfinin draft-ını versiya ilə dəyişir. complete bütün otaqların explicit ok/problems/unable cavabını yoxlayır; tamamlanmış cavabı overwrite etmir. Correction yeni revision yaradır. Fayllar həmin tokenin property/event tərəfinə bağlıdır.

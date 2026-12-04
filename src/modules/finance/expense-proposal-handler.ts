@@ -1,4 +1,4 @@
-import { parseRecurringExpense, parseRecurringExpenseInput, type RecurringExpenseInput } from "./expense-entry-contract.ts";
+import { isExpenseUuid, parseRecurringExpense, parseRecurringExpenseInput, parseRecurringExpensePatch, type RecurringExpenseInput, type RecurringExpensePatch } from "./expense-entry-contract.ts";
 import { getAppBaseUrl } from "../../lib/env/supabase-public.ts";
 import { parseExpenseProposal, parseExpenseProposalInput } from "./expense-proposal-contract.ts";
 import { parseExpense, parseExpenseListQuery, parseExpensePage, type ExpenseListQuery } from "./expense-list-contract.ts";
@@ -165,6 +165,66 @@ export async function handleRecurringExpensePost(
     if (code === "CONFLICT") return error(409, code, "Bu açar fərqli aylıq xərc sorğusunda istifadə olunub.");
     if (code === "VALIDATION_ERROR") return error(422, code, "Aylıq xərc məlumatlarını yoxlayın.");
     return error(503, "PROVIDER_UNAVAILABLE", "Aylıq xərcin saxlanması təsdiqlənmədi.");
+  }
+}
+
+export async function handleRecurringExpensePatch(
+  request: Request, id: string, update: (id: string, input: RecurringExpensePatch, key: string) => Promise<unknown>,
+): Promise<Response> {
+  try {
+    if (!sameOrigin(request)) return error(403, "FORBIDDEN", "Sorğu bu mənbədən qəbul edilmir.");
+    const key = request.headers.get("idempotency-key");
+    if (!isExpenseUuid(id) || !key || !/^[A-Za-z0-9_-]{16,128}$/.test(key) ||
+        request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
+      return error(400, "VALIDATION_ERROR", "Sorğunun formatı düzgün deyil.");
+    }
+    let body: unknown;
+    try { body = await request.json(); }
+    catch { return error(400, "VALIDATION_ERROR", "Sorğunun formatı düzgün deyil."); }
+    const patch = parseRecurringExpensePatch(body);
+    if (!patch) return error(422, "VALIDATION_ERROR", "Aylıq xərc məlumatlarını yoxlayın.");
+    const data = parseRecurringExpense(await update(id, patch, key));
+    if (!data || data.id !== id.toLowerCase() || data.version <= patch.expected_version) {
+      throw new Error("invalid_recurring_expense_ack");
+    }
+    return json(200, { data, meta: { request_id: crypto.randomUUID() } });
+  } catch (cause) {
+    const code = cause instanceof ExpenseProposalError ? cause.code : "PROVIDER_UNAVAILABLE";
+    if (code === "UNAUTHENTICATED") return error(401, code, "Davam etmək üçün daxil olun.");
+    if (code === "FORBIDDEN") return error(403, code, "Bu aylıq xərci dəyişmək icazəniz yoxdur.");
+    if (code === "CONFLICT") return error(409, code, "Plan dəyişib. Siyahını yeniləyin.");
+    if (code === "VALIDATION_ERROR") return error(422, code, "Aylıq xərc məlumatlarını yoxlayın.");
+    return error(503, "PROVIDER_UNAVAILABLE", "Aylıq xərcin saxlanması təsdiqlənmədi.");
+  }
+}
+
+export async function handleRecurringExpenseList(
+  request: Request, list: (propertyId: string, afterId: string | null) => Promise<unknown>,
+): Promise<Response> {
+  const params = new URL(request.url).searchParams;
+  const property = params.get("property_id");
+  const after = params.get("after");
+  if (!isExpenseUuid(property) || (after !== null && !isExpenseUuid(after)) ||
+      [...params.keys()].some((key) => (key !== "property_id" && key !== "after") || params.getAll(key).length !== 1)) {
+    return error(400, "VALIDATION_ERROR", "Ev və səhifə məlumatını yoxlayın.");
+  }
+  try {
+    const rows = await list(property, after);
+    if (!Array.isArray(rows) || rows.length > 31) throw new Error("invalid_recurring_page");
+    const items = [];
+    let previous = after?.toLowerCase() ?? "";
+    for (const row of rows) {
+      const plan = parseRecurringExpense(row);
+      if (!plan || plan.property_id !== property.toLowerCase() || plan.id <= previous) throw new Error("invalid_recurring_page");
+      items.push(plan);
+      previous = plan.id;
+    }
+    return json(200, { items: items.slice(0, 30), after: items.length === 31 ? items[29].id : null });
+  } catch (cause) {
+    const code = cause instanceof ExpenseProposalError ? cause.code : "PROVIDER_UNAVAILABLE";
+    if (code === "UNAUTHENTICATED") return error(401, code, "Davam etmək üçün daxil olun.");
+    if (code === "FORBIDDEN") return error(403, code, "Bu ev üzrə planları oxumaq icazəniz yoxdur.");
+    return error(503, "PROVIDER_UNAVAILABLE", "Aylıq xərc planları yüklənmədi.");
   }
 }
 
