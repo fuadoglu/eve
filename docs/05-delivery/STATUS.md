@@ -30,7 +30,7 @@ EVE-016 təsdiq və rədd: migration 044 və xərc tarixçəsindəki əməliyyat
 
 EVE-016 faktiki ödəniş: migration 045 və xərc tarixçəsi təsdiqli xərc üçün ödəniş qeydi yaradır. Məbləğ qalan borcu aşmır. Ödəniş, xərcin versiyası və vəziyyəti, idempotency və audit eyni transaction-da yazılır. Hosted qəbul və aylıq draft ayrıca açıqdır.
 
-EVE-016.2 aylıq xərc planı: migration 046 və F06 formu aktiv ev üçün aylıq planı saxlayır. Qısa ayda gün ayın sonuna sıxılır, dəyişən məbləğ boş qalır. Migration 047 plan siyahısını və versiya ilə dəyişdirməni əlavə edir. Migration 048 vaxtı çatan planı “Bu gün” ekranında xatırladır. Paket üzrə yekun qəbul sübutu ayrıca qeyd olunur.
+EVE-016.2 aylıq xərc planı: migration 046 və F06 formu aktiv ev üçün aylıq planı saxlayır. Qısa ayda gün ayın sonuna sıxılır, dəyişən məbləğ boş qalır. Migration 047 plan siyahısını və versiya ilə dəyişdirməni əlavə edir. Migration 048 vaxtı çatan planı “Bu gün” ekranında xatırladır. EVE-016.2 komponenti tamamlanıb və reyestr 60/90 Done göstərir. [Qəbul sübutu](../04-quality/evidence/eve-016-2-expense-workspace.md). EVE-016.3 üzrə tam AT14 hesabat sınağı açıqdır.
 
 EVE-018.3 partial acceptance: the outbox SQL smoke now verifies Asia/Baku quiet-hour boundaries, overdue-row recovery and the full eight-attempt retry budget. The package remains in progress pending scheduler and notification integration evidence for AT16/AT36. [Outbox evidence](../04-quality/evidence/eve-018-2-notification-outbox.md).
 
