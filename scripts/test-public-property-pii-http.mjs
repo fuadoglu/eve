@@ -278,6 +278,12 @@ try {
     approximate_lat: 40.4181, approximate_lng: 49.8821,
   }));
   assert.equal(draft.title, title);
+  for (const [index, locale] of ["ru", "en"].entries()) {
+    await await success(await authenticated(content, managerActor, "PUT", {
+      expected_version: 2 + index,
+      locale, title, description,
+    }));
+  }
   assert.deepEqual(await missing(initial.slug), unknown, "staged page and photo remain unavailable");
 
   const [from, booked, checkout, blockStart, afterBlock, to] = JSON.parse(sql(
@@ -286,7 +292,7 @@ try {
   const availabilityQuery = new URLSearchParams({ from, to });
   const availabilityUrl = (slug) => `${base}${projectJson(slug)}/availability?${availabilityQuery}`;
 
-  let visible = await savedSettings(ownerActor, 2, { enabled: true });
+  let visible = await savedSettings(ownerActor, 4, { enabled: true });
   const unexposed = await jsonAt(projectJson(visible.slug));
   assert.equal(unexposed.price_enabled, false);
   assert.equal(unexposed.dates_enabled, false);
