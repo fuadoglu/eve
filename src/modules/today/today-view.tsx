@@ -14,6 +14,7 @@ const cardMeta = {
   task: { label: "Tapşırıq", icon: ListChecks },
   rent_due: { label: "Kirayə qalığı", icon: Wallet },
   expense_due: { label: "Xərc", icon: CreditCard },
+  recurring_expense_due: { label: "Aylıq xərc planı", icon: CreditCard },
   subscription: { label: "Abunə", icon: CreditCard },
   inspection_problem: { label: "Yoxlama", icon: CircleAlert },
 } as const;
@@ -25,6 +26,7 @@ const actionLabels = {
   open_task: "Tapşırığa bax",
   confirm_task: "Tapşırığı təsdiqlə",
   open_money: "Pul qeydini aç",
+  open_recurring_plans: "Evin aylıq planlarını aç",
   renew: "Abunəni yenilə",
   open_inspection: "Yoxlamanı aç",
 } as const;
@@ -131,9 +133,14 @@ function TodayCardView({ card }: { card: TodayCard }) {
       <h3>{card.title}</h3>
       <p>{card.property_label}</p>
       {card.owner_display_name && <p className="today-owner">Sahib: {card.owner_display_name}</p>}
-      <p className="today-next-action">Növbəti əməliyyat: {actionLabels[card.action]}</p>
+      {card.action === "open_recurring_plans" ?
+        <Link className="today-secondary-action" href={`/properties/expenses?property_id=${card.property_id}#ayliq-planlar`}>
+          {actionLabels[card.action]}
+        </Link> : <p className="today-next-action">Növbəti əməliyyat: {actionLabels[card.action]}</p>}
     </div>
-    {card.amount_minor != null && <strong className="today-amount">{formatAznMinor(card.amount_minor)}</strong>}
+    {card.kind === "recurring_expense_due" ?
+      <strong className="today-amount">{card.amount_minor == null ? "Dəyişən məbləğ" : `Plan: ${formatAznMinor(card.amount_minor)}`}</strong>
+      : card.amount_minor != null && <strong className="today-amount">{formatAznMinor(card.amount_minor)}</strong>}
   </article>;
 }
 

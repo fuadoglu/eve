@@ -14,7 +14,7 @@ type OptionsState =
   | { kind: "loading" | "login" | "error" }
   | { kind: "ready"; properties: ExpensePropertyOption[] };
 
-export function ExpenseEntry() {
+export function ExpenseEntry({ initialPlanProperty }: { initialPlanProperty?: string }) {
   const [state, setState] = useState<OptionsState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [plansRevision, setPlansRevision] = useState(0);
@@ -63,7 +63,7 @@ export function ExpenseEntry() {
     <ExpenseForm properties={state.properties} />
     {managed.length > 0 && <>
       <RecurringExpenseForm properties={managed} onSaved={() => setPlansRevision((value) => value + 1)} />
-      <RecurringExpenseList key={plansRevision} properties={managed} />
+      <RecurringExpenseList key={`${initialPlanProperty ?? ""}:${plansRevision}`} properties={managed} initialProperty={initialPlanProperty} />
     </>}
   </>;
 }
