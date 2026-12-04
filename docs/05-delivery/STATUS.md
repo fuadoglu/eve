@@ -2,6 +2,20 @@
 
 Tarix: 2026-12-04 (Asia/Baku). Mərhələ: **M1–M6 component implementation və CI inteqrasiyası davam edir**. Release gate-lər açıqdır; tətbiq production-ready deyil.
 
+### 70 Done paketinə icra ardıcıllığı
+
+Başlanğıc: 59/90 Done. 11 yeni bağlanış üçün reyestrdəki asılılıqlara əsaslanan iş sırası:
+
+| Qrup | Paketlər | Yeni Done sayı |
+|---|---|---:|
+| Xərc | EVE-016.2, EVE-016.3 | 2 |
+| Media qəbulu | EVE-022.3 | 1 |
+| Təlimatlar | EVE-023.1, EVE-023.2 | 2 |
+| İctimai ev səhifəsi | EVE-024.1, EVE-024.2, EVE-024.3 | 3 |
+| Boş tarixlər və qiymət | EVE-025.1, EVE-025.2, EVE-025.3 | 3 |
+
+EVE-022.3-dən sonra təlimatlar və ictimai səhifə müstəqil icra oluna bilər. Boş tarixlər qolu EVE-024.3-dən sonra başlayır. Paket tamamlanması reyestrdə qəbul sübutu, müstəqil baxış və merge əsasında qeyd olunur. Bu hədəf production buraxılışının qəbulundan ayrıdır.
+
 2026-12-04 EVE-007.3 partial callback implementation was squash-merged by PR [#156](https://github.com/fuadoglu/eve/pull/156) as `22556ce7b8790bd1bfea28de881a3f2a1bcb0a51`. PR-head CI [#47224822311](https://github.com/fuadoglu/eve/actions/runs/47224822311) and merged-main CI [#47225344296](https://github.com/fuadoglu/eve/actions/runs/47225344296) each passed `docs`, `sql_schema`, and fresh `supabase_local`; independent read-only review found no remaining local blocker. `/auth/confirm` now accepts Supabase PKCE `code` as well as the documented `token_hash` format and exchanges it only after an explicit same-origin POST. Identity unit tests 24/24, pinned Node 24.22.2 typecheck/build, contract/schema/storage/prototype validators, and a built-app callback HTTP smoke passed. This does not prove a live Eve Supabase code exchange/cookie persistence or scanner safety: local Docker was unavailable, custom SMTP/template configuration is not verified, and scanner/prefetch, cross-device, replay and real delivery tests remain open. EVE-007.3 and parent #15 remain open; the merged Done ledger stays **59/90 (65.6%)**. [Callback compatibility evidence](../04-quality/evidence/eve-007-3-default-confirmation.md).
 
 UI06 qismən inteqrasiya: `/properties` ekranı adı, ərazisi və sahibi ilə icazəli evləri göstərmək üçün mövcud `api.list_calendar_property_options` RPC-sindən istifadə edir. `/properties/directory` yalnız ekranın daxili sorğusudur və aktiv sessiya tələb edir. Tam PropertyPage API, ev təfərrüatı ayrıca açıqdır. Paket reyestrinin Done sayı dəyişmir.
@@ -15,6 +29,8 @@ EVE-016 xərc tarixçəsi: migration 043 və `GET /api/v1/expenses` ev üzrə ox
 EVE-016 təsdiq və rədd: migration 044 və xərc tarixçəsindəki əməliyyatlar proposed qeydi yalnız bütün paylar üzrə sahib/full icazəsi və aktiv abunə olduqda dəyişir. Köhnə versiya konflikt verir, təkrar açar ikinci qərar yazmır və rədd səbəbi auditdə qalır. Aylıq draft ayrıca açıqdır.
 
 EVE-016 faktiki ödəniş: migration 045 və xərc tarixçəsi təsdiqli xərc üçün ödəniş qeydi yaradır. Məbləğ qalan borcu aşmır. Ödəniş, xərcin versiyası və vəziyyəti, idempotency və audit eyni transaction-da yazılır. Hosted qəbul və aylıq draft ayrıca açıqdır.
+
+EVE-016.2 aylıq xərc planı: migration 046 və F06 formu aktiv ev üçün aylıq planı saxlayır. Qısa ayda gün ayın sonuna sıxılır, dəyişən məbləğ boş qalır. Avtomatik plan icrası, ayrıca dəyişdirmə əməliyyatı və yekun paket qəbulu açıqdır.
 
 EVE-018.3 partial acceptance: the outbox SQL smoke now verifies Asia/Baku quiet-hour boundaries, overdue-row recovery and the full eight-attempt retry budget. The package remains in progress pending scheduler and notification integration evidence for AT16/AT36. [Outbox evidence](../04-quality/evidence/eve-018-2-notification-outbox.md).
 

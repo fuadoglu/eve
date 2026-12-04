@@ -3,7 +3,7 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { getSupabasePublicConfig } from "../../lib/env/supabase-public.ts";
-import { parseExpensePropertyOption, type ExpensePropertyOption } from "./expense-entry-contract.ts";
+import { parseExpensePropertyOption, type ExpensePropertyOption, type RecurringExpenseInput } from "./expense-entry-contract.ts";
 import type { ExpenseListQuery } from "./expense-list-contract.ts";
 import { ExpenseProposalError } from "./expense-proposal-error.ts";
 
@@ -41,6 +41,14 @@ export async function recordExpensePayment(
   return rpc(client, "record_expense_payment", {
     p_expense_id: id, p_expected_version: version, p_amount_minor: amount,
     p_occurred_on: occurredOn, p_note: note, p_idempotency_key: key,
+  });
+}
+
+export async function createRecurringExpense(input: RecurringExpenseInput, key: string): Promise<unknown> {
+  const client = await getActiveClient();
+  return rpc(client, "create_recurring_expense", {
+    p_property_id: input.property_id, p_category: input.category, p_day_of_month: input.day_of_month,
+    p_fixed_minor: input.fixed_minor, p_title: input.title, p_idempotency_key: key,
   });
 }
 

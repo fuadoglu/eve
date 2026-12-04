@@ -1522,7 +1522,7 @@
       "parent_issue": 24,
       "milestone": "M3",
       "title": "Approve/payment/recurring draft UI",
-      "status": "backlog",
+      "status": "in_progress",
       "depends_on": [
         "EVE-016.1"
       ],

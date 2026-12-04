@@ -1,3 +1,4 @@
+import { parseRecurringExpense, parseRecurringExpenseInput, type RecurringExpenseInput } from "./expense-entry-contract.ts";
 import { getAppBaseUrl } from "../../lib/env/supabase-public.ts";
 import { parseExpenseProposal, parseExpenseProposalInput } from "./expense-proposal-contract.ts";
 import { parseExpense, parseExpenseListQuery, parseExpensePage, type ExpenseListQuery } from "./expense-list-contract.ts";
@@ -135,6 +136,36 @@ function validPaymentDate(date: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date.startsWith("0000")) return false;
   const parsed = new Date(`${date}T00:00:00Z`);
   return Number.isFinite(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === date;
+}
+
+export async function handleRecurringExpensePost(
+  request: Request, create: (input: RecurringExpenseInput, key: string) => Promise<unknown>,
+): Promise<Response> {
+  try {
+    if (!sameOrigin(request)) return error(403, "FORBIDDEN", "Sorğu bu mənbədən qəbul edilmir.");
+    const key = request.headers.get("idempotency-key");
+    if (!key || !/^[A-Za-z0-9_-]{16,128}$/.test(key) ||
+        request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
+      return error(400, "VALIDATION_ERROR", "Sorğunun formatı düzgün deyil.");
+    }
+    let body: unknown;
+    try { body = await request.json(); }
+    catch { return error(400, "VALIDATION_ERROR", "Sorğunun formatı düzgün deyil."); }
+    const input = parseRecurringExpenseInput(body);
+    if (!input) return error(422, "VALIDATION_ERROR", "Aylıq xərc məlumatlarını yoxlayın.");
+    const data = parseRecurringExpense(await create(input, key));
+    if (!data || data.property_id !== input.property_id || data.title !== input.title ||
+        data.category !== input.category || data.day_of_month !== input.day_of_month ||
+        data.fixed_minor !== input.fixed_minor || !data.enabled) throw new Error("invalid_recurring_expense_ack");
+    return json(201, { data, meta: { request_id: crypto.randomUUID() } });
+  } catch (cause) {
+    const code = cause instanceof ExpenseProposalError ? cause.code : "PROVIDER_UNAVAILABLE";
+    if (code === "UNAUTHENTICATED") return error(401, code, "Davam etmək üçün daxil olun.");
+    if (code === "FORBIDDEN") return error(403, code, "Bu ev üçün aylıq xərc yaratmaq icazəniz yoxdur.");
+    if (code === "CONFLICT") return error(409, code, "Bu açar fərqli aylıq xərc sorğusunda istifadə olunub.");
+    if (code === "VALIDATION_ERROR") return error(422, code, "Aylıq xərc məlumatlarını yoxlayın.");
+    return error(503, "PROVIDER_UNAVAILABLE", "Aylıq xərcin saxlanması təsdiqlənmədi.");
+  }
 }
 
 function sameOrigin(request: Request): boolean {
