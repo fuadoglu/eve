@@ -11,8 +11,9 @@ function mount(panel) {
   const fallback = panel.querySelector("textarea");
   const words = panel.dataset;
   const locale = document.documentElement.lang;
-  // Some Chromium builds omit Azerbaijani ICU data. German uses the same separators.
-  const currencyLocale = locale === "az" && !Intl.NumberFormat.supportedLocalesOf(locale).length ? "de" : locale;
+  // Chromium ICU builds can report az while falling back to English separators.
+  // German uses the same number grouping, decimal separator, and currency placement as Azerbaijani.
+  const currencyLocale = locale === "az" ? "de" : locale;
   const currency = new Intl.NumberFormat(currencyLocale, { style: "currency", currency: "AZN" });
   const dateLabel = new Intl.DateTimeFormat(document.documentElement.lang, {
     dateStyle: "medium", timeZone: "UTC",
