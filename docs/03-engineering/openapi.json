@@ -7015,7 +7015,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 100,
+              "maxLength": 80,
               "minLength": 16,
               "pattern": "^[A-Za-z0-9_-]+$"
             }
@@ -8676,9 +8676,22 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 100,
+              "maxLength": 80,
               "minLength": 16,
               "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "az",
+                "ru",
+                "en"
+              ]
             }
           }
         ],
@@ -9080,6 +9093,101 @@
         "x-authorization-invariant": "Session və hər media fetch-də classification→binding capability, validated/deleted state və cari membership yoxlanır; Storage path client-dən alınmır.",
         "x-safe-read": true,
         "x-cache-policy": "no-store; Referrer-Policy: no-referrer"
+      }
+    },
+    "/public/guides/{slug}/media/{mediaId}": {
+      "get": {
+        "operationId": "readPublicGuideMedia",
+        "summary": "Dərc edilmiş dilin təsdiqli təlimat mediası",
+        "description": "Yalnız bu təlimatın seçilmiş dilində hazırda dərc olunan təsdiqli media. Proxy Storage URL-i qaytarmır.",
+        "tags": [
+          "guides"
+        ],
+        "x-requirements": [
+          "R10"
+        ],
+        "x-capability": "public.guide.read",
+        "x-entitlement": "published_safety_or_active",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 80,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "name": "mediaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "az",
+                "ru",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Metadata-sız dərc edilmiş foto",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-safe-read": true,
+        "security": []
       }
     }
   },
@@ -13983,7 +14091,7 @@
               {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 9007199254740991
+                "maximum": 2147483647
               },
               {
                 "type": "null"
@@ -13993,7 +14101,7 @@
           "version": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 9007199254740991
+            "maximum": 2147483647
           },
           "created_at": {
             "type": "string",
@@ -14002,6 +14110,16 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "guide_index_slug": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 16,
+            "maxLength": 80,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "description": "Səlahiyyətli panel üçün dərc olunan ev təlimatları indeksi. Guest-private nəticədə yoxdur."
           }
         },
         "required": [
@@ -14061,7 +14179,7 @@
           "expected_version": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 9007199254740991
+            "maximum": 2147483646
           },
           "title": {
             "type": "string",
@@ -14155,6 +14273,22 @@
                 "type": "null"
               }
             ]
+          },
+          "guide_index_slug": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 16,
+            "maxLength": 80,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "description": "Səlahiyyətli panel üçün dərc olunan ev təlimatları indeksi. Guest-private nəticədə yoxdur."
+          },
+          "guide_version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "Cari aggregate guide versiyası; publish zamanı locale versiyası ilə birlikdə yoxlanır."
           }
         },
         "required": [
@@ -14172,7 +14306,7 @@
           "expected_version": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 9007199254740991
+            "maximum": 2147483646
           },
           "locale": {
             "type": "string",
@@ -14185,7 +14319,7 @@
           "draft_version": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 9007199254740991
+            "maximum": 2147483646
           }
         },
         "required": [
@@ -14750,7 +14884,7 @@
           "version": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 9007199254740991
+            "maximum": 2147483647
           }
         },
         "required": [

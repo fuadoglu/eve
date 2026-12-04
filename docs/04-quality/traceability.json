@@ -473,6 +473,7 @@
         "readGuestGuide",
         "readPublicGuide",
         "readPublicGuideIndex",
+        "readPublicGuideMedia",
         "readScopedMediaContent",
         "removeMedia",
         "revokeScopedLink",
@@ -481,6 +482,7 @@
       ],
       "tables": [
         "access_links",
+        "guide_public_indexes",
         "guide_versions",
         "guides",
         "media_assets",

@@ -107,8 +107,8 @@ export function parseGuidePublishInput(value: unknown): GuidePublishInput | null
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const input = value as Record<string, unknown>;
   if (!exactKeys(input, ["expected_version", "locale", "draft_version"]) ||
-      !positiveVersion(input.expected_version) || !isGuideLocale(input.locale) ||
-      !positiveVersion(input.draft_version) || input.draft_version > 2147483647) return null;
+      !positiveVersion(input.expected_version) || input.expected_version > 2147483646 || !isGuideLocale(input.locale) ||
+      !positiveVersion(input.draft_version) || input.draft_version > 2147483646) return null;
   return { expected_version: input.expected_version, locale: input.locale, draft_version: input.draft_version };
 }
 

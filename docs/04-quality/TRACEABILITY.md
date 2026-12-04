@@ -13,7 +13,7 @@ Maşın mənbəyi: [traceability.json](traceability.json). API/data/test dəyiş
 | R07 — Tapşırıq və paylaşım | UI09, UI12 | 22 / 9 | EVE-017, EVE-018 | AT15, AT16 |
 | R08 — Hazırlıq və təmizlik | UI04, UI07, UI09 | 5 / 6 | EVE-012, EVE-013, EVE-018 | AT10, AT16 |
 | R09 — İnventar və təhvil | UI10, UI11 | 27 / 13 | EVE-019, EVE-020, EVE-021 | AT12, AT17, AT18, AT19 |
-| R10 — Çoxdilli QR təlimatı | UI13, UI15 | 21 / 5 | EVE-022, EVE-023 | AT20, AT21, AT28 |
+| R10 — Çoxdilli QR təlimatı | UI13, UI15 | 22 / 6 | EVE-022, EVE-023 | AT20, AT21, AT28 |
 | R11 — Public təqdimat | UI14 | 14 / 4 | EVE-024, EVE-025 | AT08, AT22, AT23, AT24 |
 | R12 — Ev üzrə SaaS abunə | UI06, UI17 | 10 / 7 | EVE-008, EVE-026, EVE-027, EVE-028 | AT25, AT26, AT27, AT28, AT32 |
 | R13 — Mobil UX və sürət | UI01, UI04, UI05, UI06, UI08, UI09, UI11, UI12, UI14, UI15 | 118 / 1 | EVE-002, EVE-009, EVE-030 | AT29, AT30, AT31 |

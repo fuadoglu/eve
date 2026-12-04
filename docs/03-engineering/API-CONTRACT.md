@@ -214,6 +214,7 @@ Panel AZ/RU/EN locale üzrə ən son qaralamanı və ya mövcud dərc edilmiş v
 | GET /public/properties/{slug}/availability | readPublicAvailability | public.availability.read / public_enabled | — → Availability |
 | POST /public/properties/{slug}/quote | quotePublicStay | public.quote / public_enabled | QuoteInput → Quote |
 | GET /public/guides/{slug} | readPublicGuide | public.guide.read / published_safety_or_active | — → PublicGuide |
+| GET /public/guides/{slug}/media/{mediaId} | readPublicGuideMedia | public.guide.read / cari locale | təsdiqli foto/video baytları |
 | GET /s/{token}/guest-guide | readGuestGuide | link.guest_guide.read / existing_link_window | — → GuestGuide |
 | GET /billing/catalog | getBillingCatalog | owner / exempt | — → BillingCatalog |
 | GET /properties/{id}/subscription | getSubscription | owner / read_only | — → Subscription |

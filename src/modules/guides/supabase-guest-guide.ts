@@ -25,7 +25,7 @@ export async function readGuestGuide(request: Request, token: string): Promise<R
     const client = createClient(url, getSupabaseSecretKey(), {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     });
-    const result = await client.schema("api").rpc("read_guest_guide_for_server", { p_token_hash: tokenHash, p_locale: locale });
+    const result = await client.schema("api").rpc("read_guest_guide_for_server", { p_link_token_hash: tokenHash, p_locale: locale });
     if (result.error) {
       if (result.error.code === "P4100") return failure(410);
       return failure(["P0002", "42501"].includes(result.error.code) ? 404 : 503);

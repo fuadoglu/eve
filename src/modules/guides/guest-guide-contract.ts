@@ -10,8 +10,8 @@ type GuestGuide<Block> = {
   expires_at: string;
 };
 type MediaRef = { id: string; kind: "image" | "video"; url: string };
-type WithPublicMedia<Block> = Block extends { media_id: string } ? Omit<Block, "media_id"> & { media: MediaRef } : Block;
-export type RenderedGuestBlock = WithPublicMedia<GuideBlock>;
+type WithRenderedMedia<Block> = Block extends { media_id: string } ? Omit<Block, "media_id"> & { media: MediaRef } : Block;
+export type RenderedGuestBlock = WithRenderedMedia<GuideBlock>;
 export type RenderedGuestGuide = GuestGuide<RenderedGuestBlock>;
 
 export function parseGuestGuide(value: unknown): GuestGuide<GuideBlock> | null {
@@ -29,7 +29,7 @@ export function parseGuestGuide(value: unknown): GuestGuide<GuideBlock> | null {
     if (!object(entry) || !label(entry.title) || !Array.isArray(entry.blocks) || entry.blocks.length > 50) return null;
     const blocks: GuideBlock[] = [];
     for (const input of entry.blocks) {
-      const block = parseGuideBlock(input);
+      const block = parseGuestBlock(input);
       if (!block) return null;
       blocks.push(block);
     }
@@ -39,6 +39,14 @@ export function parseGuestGuide(value: unknown): GuestGuide<GuideBlock> | null {
     property_label, locale, supported_locales, guides: entries, expires_at,
     reservation_dates: { check_in: reservation_dates.check_in, check_out: reservation_dates.check_out },
   };
+}
+
+function parseGuestBlock(value: unknown): GuideBlock | null {
+  if (!object(value)) return null;
+  if (!("media" in value)) return parseGuideBlock(value);
+  const { media, ...fields } = value;
+  if (!object(media) || (fields.kind !== "image" && fields.kind !== "video") || media.kind !== fields.kind) return null;
+  return parseGuideBlock({ ...fields, media_id: media.id });
 }
 
 function object(value: unknown): value is Record<string, unknown> {
