@@ -2374,7 +2374,7 @@
       "parent_issue": 33,
       "milestone": "M5",
       "title": "Date interval quote/copy UX",
-      "status": "backlog",
+      "status": "done",
       "depends_on": [
         "EVE-025.1"
       ],
@@ -2395,7 +2395,7 @@
       "out_of_scope": "Parent taskdan kənar modul/refaktor, provider faktının uydurulması, production publish.",
       "done_rule": "Owned fayllar, qəbul sübutu, müstəqil review və merged commit birlikdə olmalıdır.",
       "external_gates": [],
-      "expected_result": "Date interval quote/copy UX üçün nəzərdə tutulan konkret artefakt mövcuddur; əvvəlki vahidlə eyni field/enum/default istifadə edilir və yalnız bu scope-un davranışı göstərilir.",
+      "expected_result": "İctimai tarix seçimi aralığı serverdə yoxlayır, qiyməti AZ/RU/EN formatında göstərir və giriş, çıxış, gecə sayı və cari URL-i kopyalayır. PR #184 və merged-main CI ilə yoxlanıb.",
       "parent_acceptance_reference": "AT08,AT24 stale/range"
     },
     {
@@ -2404,7 +2404,7 @@
       "parent_issue": 33,
       "milestone": "M5",
       "title": "Stale cache/range/checkout-edge sınağı",
-      "status": "backlog",
+      "status": "done",
       "depends_on": [
         "EVE-025.2"
       ],
@@ -2425,7 +2425,7 @@
       "out_of_scope": "Parent taskdan kənar modul/refaktor, provider faktının uydurulması, production publish.",
       "done_rule": "Owned fayllar, qəbul sübutu, müstəqil review və merged commit birlikdə olmalıdır.",
       "external_gates": [],
-      "expected_result": "Stale cache/range/checkout-edge sınağı üçün nəzərdə tutulan konkret artefakt mövcuddur; parent qəbul ssenarisinin mənfi və inteqrasiya nəticəsi real sübutla bağlanıb; bağlı xarici gate varsa status blocked qalır.",
+      "expected_result": "Köhnəlmiş qiymət həqiqi rezervasiya və keçid dəyişikliyi ilə sınaqdan keçirilib. 320/360 px brauzer qəbulu checkout sərhədini, təzə sorğunu və rezervasiya qeydlərinin dəyişmədiyini təsdiqləyir. PR #187 və merged-main CI ilə yoxlanıb.",
       "parent_acceptance_reference": "AT08,AT24 stale/range"
     },
     {
