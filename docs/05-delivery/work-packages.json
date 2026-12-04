@@ -2343,7 +2343,7 @@
       "parent_issue": 33,
       "milestone": "M5",
       "title": "Available nights/departures projection",
-      "status": "backlog",
+      "status": "in_progress",
       "depends_on": [
         "EVE-010.3",
         "EVE-024.3"

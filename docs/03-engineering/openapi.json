@@ -6849,7 +6849,7 @@
       "get": {
         "operationId": "readPublicAvailability",
         "summary": "Yalnız boş gecələr və mümkün çıxış günləri",
-        "description": "show_dates=true; horizon bugün+12 ay, max366 gün. Dolu/blok səbəbi yoxdur; Cache-Control no-store.",
+        "description": "Cari dərc olunmuş, tarix opt-in-li evin Bakı vaxtı ilə [from,to) boş gecələri və ayrı çıxış günləri. Yoxlama pəncərəsindən kənar sorğu 422 qaytarır.",
         "tags": [
           "public"
         ],
@@ -6866,7 +6866,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 100,
+              "maxLength": 80,
               "minLength": 16,
               "pattern": "^[A-Za-z0-9_-]+$"
             }
@@ -6878,7 +6878,8 @@
             "schema": {
               "type": "string",
               "format": "date"
-            }
+            },
+            "description": "İlk yoxlanan gecə, Bakı tarixi."
           },
           {
             "name": "to",
@@ -6887,7 +6888,8 @@
             "schema": {
               "type": "string",
               "format": "date"
-            }
+            },
+            "description": "Son çıxış sərhədi, gecə aralığına daxil olmur."
           }
         ],
         "responses": {
@@ -14610,7 +14612,8 @@
               "format": "date"
             },
             "maxItems": 366,
-            "uniqueItems": true
+            "uniqueItems": true,
+            "description": "Gecəsi əlçatan tarixlər, artan sıra ilə."
           },
           "valid_departures": {
             "type": "array",
@@ -14619,7 +14622,8 @@
               "format": "date"
             },
             "maxItems": 367,
-            "uniqueItems": true
+            "uniqueItems": true,
+            "description": "Əlçatan gecənin sonrakı günü. Göstərilən tarix eyni zamanda dolu gecə ola bilər."
           },
           "generated_at": {
             "type": "string",
