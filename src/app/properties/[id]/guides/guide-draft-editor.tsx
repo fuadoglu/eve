@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { isGuideSlug, type GuidePublishInput } from "@/modules/guides/guide-contract";
 import { guideRequestError, type GuideListItem, type Locale } from "./guide-ui-contract";
 import styles from "./guides.module.css";
 
@@ -10,7 +11,7 @@ type VideoBlock =
   | { id: string; kind: "video"; media_id: string; allowed_external_url?: never; caption?: string }
   | { id: string; kind: "video"; allowed_external_url: string; media_id?: never; caption?: string };
 type Block = TextBlock | ImageBlock | VideoBlock;
-type Draft = { version: number; title: string; blocks: Block[]; published_at: string | null };
+type Draft = { version: number; title: string; blocks: Block[]; published_at: string | null; guide_version?: number; guide_index_slug?: string };
 type Asset = { id: string; kind: "image" | "video" };
 const names = { text: "Mətn", warning: "Vacib qeyd", image: "Şəkil", video: "Video" } as const;
 
@@ -22,10 +23,12 @@ export function GuideDraftEditor({ guide, onBack }: { guide: GuideListItem; onBa
   const [loadError, setLoadError] = useState(0);
   const [saveError, setSaveError] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [ack, setAck] = useState(false);
+  const [ack, setAck] = useState<"saved" | "published" | null>(null);
+  const [confirmPublish, setConfirmPublish] = useState<GuidePublishInput | null>(null);
   const [attempt, setAttempt] = useState(0);
   const intent = useRef<{ target: string; body: string; key: string } | null>(null);
   const localeUrl = `/api/v1/guides/${encodeURIComponent(guide.id)}/locales/${locale}`;
+  const publishUrl = `/api/v1/guides/${encodeURIComponent(guide.id)}/publish`;
   const dirty = saved !== null && draft !== null && JSON.stringify(saved) !== JSON.stringify(draft);
 
   useEffect(() => {
@@ -77,7 +80,8 @@ export function GuideDraftEditor({ guide, onBack }: { guide: GuideListItem; onBa
 
   function changeDraft(next: Draft) {
     setDraft(next);
-    setAck(false);
+    setAck(null);
+    setConfirmPublish(null);
     if (saveError !== 409) setSaveError(0);
   }
 
@@ -86,7 +90,8 @@ export function GuideDraftEditor({ guide, onBack }: { guide: GuideListItem; onBa
     setDraft(null);
     setLoadError(0);
     setSaveError(0);
-    setAck(false);
+    setAck(null);
+    setConfirmPublish(null);
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -97,7 +102,8 @@ export function GuideDraftEditor({ guide, onBack }: { guide: GuideListItem; onBa
       return;
     }
     setBusy(true);
-    setAck(false);
+    setAck(null);
+    setConfirmPublish(null);
     setSaveError(0);
     try {
       const body = JSON.stringify({ expected_version: draft.version, title: draft.title.trim(), blocks: draft.blocks });
@@ -113,7 +119,53 @@ export function GuideDraftEditor({ guide, onBack }: { guide: GuideListItem; onBa
       intent.current = null;
       setDraft(item);
       setSaved(item);
-      setAck(true);
+      setAck("saved");
+    } catch {
+      setSaveError(503);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function preparePublication() {
+    if (!saved || busy || dirty || saved.published_at || saved.blocks.length === 0 || saveError === 409) return;
+    setBusy(true);
+    setSaveError(0);
+    try {
+      const response = await fetch(localeUrl, { cache: "no-store" });
+      if (!response.ok) { setSaveError(response.status); return; }
+      const current = readLocale(await response.json(), guide.id, locale);
+      if (!current?.guide_version) { setSaveError(503); return; }
+      if (current.version !== saved.version || current.published_at || current.title !== saved.title ||
+          JSON.stringify(current.blocks) !== JSON.stringify(saved.blocks)) { setSaveError(409); return; }
+      setConfirmPublish({ expected_version: current.guide_version, locale, draft_version: current.version });
+    } catch {
+      setSaveError(503);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function publish() {
+    if (!confirmPublish || dirty || busy || saveError === 409) return;
+    setBusy(true);
+    setSaveError(0);
+    try {
+      const body = JSON.stringify(confirmPublish);
+      if (intent.current?.target !== publishUrl || intent.current.body !== body) {
+        intent.current = { target: publishUrl, body, key: crypto.randomUUID() };
+      }
+      const response = await fetch(publishUrl, {
+        method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": intent.current.key }, body,
+      });
+      if (!response.ok) { setSaveError(response.status); return; }
+      const item = readLocale(await response.json(), guide.id, locale);
+      if (item?.version !== confirmPublish.draft_version || !item.published_at) { setSaveError(503); return; }
+      intent.current = null;
+      setDraft(item);
+      setSaved(item);
+      setConfirmPublish(null);
+      setAck("published");
     } catch {
       setSaveError(503);
     } finally {
@@ -163,11 +215,20 @@ export function GuideDraftEditor({ guide, onBack }: { guide: GuideListItem; onBa
       </div>
       </fieldset>
       {saveError !== 0 && <p role="alert" className={styles.error}>{guideRequestError(saveError)}</p>}
-      {ack && <p role="status">Qaralama saxlanıldı.</p>}
+      {ack && <p role="status">{ack === "published" ? "Dil versiyası dərc edildi." : "Qaralama saxlanıldı."}</p>}
+      {saved?.published_at && !dirty && guide.classification !== "guest_private" && <div className={styles.toolbar}>
+        <a className="today-secondary-action" href={`/g/${guide.stable_slug}?locale=${locale}`}>Dərc olunmuş versiyaya bax</a>
+        {isGuideSlug(saved.guide_index_slug) && <a className="today-secondary-action" href={`/g/${saved.guide_index_slug}`}>Evin ictimai təlimatları</a>}
+      </div>}
       <div className={styles.toolbar}>
         <button type="submit" className="today-primary-action" disabled={busy || !dirty || saveError === 409}>
           {busy ? "Saxlanılır…" : "Qaralamanı saxla"}
         </button>
+        {saved && !saved.published_at && saved.blocks.length > 0 && !dirty && !confirmPublish &&
+          <button type="button" className="today-secondary-action" disabled={busy || saveError === 409}
+            onClick={() => { void preparePublication(); }}>Dərc üçün yoxla</button>}
+        {!dirty && saveError === 409 && <button type="button" className="today-secondary-action"
+          onClick={() => { resetView(); setAttempt((n) => n + 1); }}>Son versiyanı aç</button>}
         {dirty && <button type="button" className="today-secondary-action" disabled={busy} onClick={() => {
           if (saveError === 409) {
             resetView();
@@ -176,6 +237,17 @@ export function GuideDraftEditor({ guide, onBack }: { guide: GuideListItem; onBa
         }}>{saveError === 409 ? "Dəyişiklikləri at və son versiyanı aç" : "Saxlanmayan dəyişiklikləri at"}</button>}
       </div>
     </form>}
+    {confirmPublish && <section aria-labelledby="confirm-guide-publication" className={styles.panel}>
+      <h3 id="confirm-guide-publication">Dərc təsdiqi</h3>
+      <p>{guide.classification === "guest_private"
+        ? "Bu versiya yalnız etibarlı qonaq keçidi vasitəsilə görünəcək."
+        : "Bu dil seçimi ictimai keçiddə görünəcək. Qapı kodu, Wi-Fi şifrəsi və qonaq məlumatlarını yoxlayın."}</p>
+      <div className={styles.toolbar}>
+        <button type="button" className="today-primary-action" disabled={busy || saveError === 409}
+          onClick={() => { void publish(); }}>Dil versiyasını dərc et</button>
+        <button type="button" className="today-secondary-action" disabled={busy} onClick={() => setConfirmPublish(null)}>Ləğv et</button>
+      </div>
+    </section>}
   </section>;
 }
 
@@ -243,5 +315,10 @@ function readLocale(value: unknown, guideId: string, locale: Locale): Draft | nu
     || !Array.isArray(item.blocks) || item.blocks.length > 50
     || !item.blocks.every((block) => block && typeof block.id === "string" && Object.hasOwn(names, block.kind))
     || (item.published_at != null && typeof item.published_at !== "string")) return null;
-  return { version: item.version, title: item.title, blocks: item.blocks, published_at: item.published_at ?? null };
+  return {
+    version: item.version, title: item.title, blocks: item.blocks, published_at: item.published_at ?? null,
+    ...(typeof item.guide_version === "number" && Number.isSafeInteger(item.guide_version) && item.guide_version > 0
+      ? { guide_version: item.guide_version } : {}),
+    ...(isGuideSlug(item.guide_index_slug) ? { guide_index_slug: item.guide_index_slug } : {}),
+  };
 }

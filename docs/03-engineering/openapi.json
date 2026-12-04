@@ -7017,7 +7017,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 100,
+              "maxLength": 80,
               "minLength": 16,
               "pattern": "^[A-Za-z0-9_-]+$"
             }
@@ -7074,7 +7074,7 @@
       "get": {
         "operationId": "readGuestGuide",
         "summary": "Müddətli qonaq giriş təlimatları",
-        "description": "Müddətli qonaq giriş təlimatları",
+        "description": "Compatibility endpoint: legacy clients may supply the bearer token in the path after explicit link-session exchange. Yeni client-lər raw token-i follow-up URL-lərə salmamaq üçün GET /s/guest-guide istifadə etməlidir.",
         "tags": [
           "s"
         ],
@@ -7148,10 +7148,11 @@
             "ScopedLink": []
           }
         ],
-        "x-authorization-invariant": "eve_scope cookie-si resource-a və path token hash-inə uyğun olmalıdır; GET browser landing-dən sonra explicit exchange ilə alınır. Anonymous fallback yoxdur.",
+        "x-authorization-invariant": "Legacy compatibility only: eve_scope cookie hash must match path token hash; DB scope/expiry/revoke/current placement are rechecked. New clients use tokenless GET /s/guest-guide.",
         "x-safe-read": true,
         "x-cache-policy": "no-store; Referrer-Policy: no-referrer",
-        "x-placement-boundary": "Reservation-linked keçiddə link placement_id cari current_placement_id ilə uyğun, state icazəli olmalıdır. Move/cancel/no_show dərhal revoke edir; hər API/media fetch yenidən yoxlayır."
+        "x-placement-boundary": "Reservation-linked keçiddə link placement_id cari current_placement_id ilə uyğun, state icazəli olmalıdır. Move/cancel/no_show dərhal revoke edir; hər API/media fetch yenidən yoxlayır.",
+        "deprecated": true
       }
     },
     "/billing/catalog": {
@@ -8678,9 +8679,22 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 100,
-              "minLength": 16,
+              "maxLength": 32,
+              "minLength": 32,
               "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "az",
+                "ru",
+                "en"
+              ]
             }
           }
         ],
@@ -9083,6 +9097,316 @@
         "x-safe-read": true,
         "x-cache-policy": "no-store; Referrer-Policy: no-referrer"
       }
+    },
+    "/public/guides/{slug}/media/{mediaId}": {
+      "get": {
+        "operationId": "readPublicGuideMedia",
+        "summary": "Dərc edilmiş dilin təsdiqli təlimat mediası",
+        "description": "Yalnız bu təlimatın seçilmiş dilində hazırda dərc olunan təsdiqli media. Proxy Storage URL-i qaytarmır.",
+        "tags": [
+          "guides"
+        ],
+        "x-requirements": [
+          "R10"
+        ],
+        "x-capability": "public.guide.read",
+        "x-entitlement": "published_safety_or_active",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 80,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "name": "mediaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "az",
+                "ru",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Metadata-sız dərc edilmiş foto",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-safe-read": true,
+        "security": []
+      }
+    },
+    "/s/media/{id}/content": {
+      "get": {
+        "operationId": "readScopedSessionMediaContent",
+        "summary": "İmzalı scope sessiyası ilə private media",
+        "description": "Eve-nin imzaladığı sessiya cookie-si və qısa media imzası ilə eyni origin proxy. URL xam keçid tokenini daşımır.",
+        "tags": [
+          "s"
+        ],
+        "x-requirements": [
+          "R07",
+          "R09",
+          "R10",
+          "R13"
+        ],
+        "x-capability": "link.media.read",
+        "x-entitlement": "existing_link_window",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "exp",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "sig",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 43,
+              "maxLength": 43,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Yoxlanmış private media bytes; Content-Type DB-də saxlanmış validated MIME-dır",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              }
+            },
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/webm": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error410"
+          }
+        },
+        "security": [
+          {
+            "ScopedLink": []
+          }
+        ],
+        "x-authorization-invariant": "eve_scope cookie-si resource-a və path token hash-inə uyğun olmalıdır; GET browser landing-dən sonra explicit exchange ilə alınır. Anonymous fallback yoxdur.",
+        "x-safe-read": true,
+        "x-cache-policy": "no-store; Referrer-Policy: no-referrer",
+        "x-placement-boundary": "Reservation-linked keçiddə link placement_id cari current_placement_id ilə uyğun, state icazəli olmalıdır. Move/cancel/no_show dərhal revoke edir; hər API/media fetch yenidən yoxlayır."
+      }
+    },
+    "/s/guest-guide": {
+      "get": {
+        "operationId": "readScopedGuestGuide",
+        "summary": "İmzalı scoped sessiya ilə qonaq təlimatlarını oxu",
+        "description": "İstifadəçi linki açdıqdan sonra POST /link-session ilə verilən eve_scope cookie-si vasitəsilə qonaq təlimatlarını oxu. Raw bearer token path və query-də daşınmır.",
+        "tags": [
+          "s"
+        ],
+        "x-requirements": [
+          "R10",
+          "R13"
+        ],
+        "x-capability": "link.guest_guide.read",
+        "x-entitlement": "existing_link_window",
+        "parameters": [
+          {
+            "name": "locale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "az",
+                "ru",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Əməliyyat server tərəfindən təsdiqləndi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuestGuideEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error410"
+          }
+        },
+        "security": [
+          {
+            "ScopedLink": []
+          }
+        ],
+        "x-authorization-invariant": "İmzalı eve_scope cookie-sinin token hash-i serverdə guest_guide scope, expiry, revoke və cari reservation placement ilə yenidən yoxlanır. Raw bearer token tələb olunmur; anonymous fallback yoxdur.",
+        "x-safe-read": true,
+        "x-cache-policy": "no-store; Referrer-Policy: no-referrer",
+        "x-placement-boundary": "Reservation-linked keçiddə link placement_id cari current_placement_id ilə uyğun, state icazəli olmalıdır. Move/cancel/no_show dərhal revoke edir; hər API/media fetch yenidən yoxlayır."
+      }
     }
   },
   "components": {
@@ -9097,7 +9421,7 @@
         "type": "apiKey",
         "in": "cookie",
         "name": "eve_scope",
-        "description": "POST /link-session-də valid bearer link hash-indən alınmış resource-path-only cookie. Cookie token hash-i path token hash-inə uyğun olmalıdır; API hər sorğuda DB scope/expiry/revoke/placement-i yenidən yoxlayır. Anonymous fallback yoxdur."
+        "description": "POST /link-session ilə buraxılan imzalı HttpOnly eve_scope cookie-si. Server cookie-dəki token hash-i ilə link scope/expiry/revoke/current placement-i yenidən yoxlayır. Token path-li legacy endpoint-lərdə əlavə olaraq path hash uyğunluğu tələb olunur; tokenless guest read və media endpoint-lərində raw token daşınmır."
       }
     },
     "schemas": {
@@ -13985,7 +14309,7 @@
               {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 9007199254740991
+                "maximum": 2147483647
               },
               {
                 "type": "null"
@@ -13995,7 +14319,7 @@
           "version": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 9007199254740991
+            "maximum": 2147483647
           },
           "created_at": {
             "type": "string",
@@ -14004,6 +14328,16 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "guide_index_slug": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 16,
+            "maxLength": 80,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "description": "Səlahiyyətli panel üçün dərc olunan ev təlimatları indeksi. Guest-private nəticədə yoxdur."
           }
         },
         "required": [
@@ -14063,7 +14397,7 @@
           "expected_version": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 9007199254740991
+            "maximum": 2147483646
           },
           "title": {
             "type": "string",
@@ -14157,6 +14491,22 @@
                 "type": "null"
               }
             ]
+          },
+          "guide_index_slug": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 16,
+            "maxLength": 80,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "description": "Səlahiyyətli panel üçün dərc olunan ev təlimatları indeksi. Guest-private nəticədə yoxdur."
+          },
+          "guide_version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "Cari aggregate guide versiyası; publish zamanı locale versiyası ilə birlikdə yoxlanır."
           }
         },
         "required": [
@@ -14174,7 +14524,7 @@
           "expected_version": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 9007199254740991
+            "maximum": 2147483646
           },
           "locale": {
             "type": "string",
@@ -14187,7 +14537,7 @@
           "draft_version": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 9007199254740991
+            "maximum": 2147483646
           }
         },
         "required": [
@@ -14708,7 +15058,7 @@
         "properties": {
           "slug": {
             "type": "string",
-            "maxLength": 100,
+            "maxLength": 80,
             "minLength": 16,
             "pattern": "^[A-Za-z0-9_-]+$"
           },
@@ -14754,7 +15104,7 @@
           "version": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 9007199254740991
+            "maximum": 2147483647
           }
         },
         "required": [
@@ -14784,7 +15134,7 @@
               "properties": {
                 "slug": {
                   "type": "string",
-                  "maxLength": 100,
+                  "maxLength": 80,
                   "minLength": 16,
                   "pattern": "^[A-Za-z0-9_-]+$"
                 },
@@ -14799,12 +15149,21 @@
                     "general_public",
                     "safety_public"
                   ]
+                },
+                "locale": {
+                  "type": "string",
+                  "enum": [
+                    "az",
+                    "ru",
+                    "en"
+                  ]
                 }
               },
               "required": [
                 "slug",
                 "title",
-                "classification"
+                "classification",
+                "locale"
               ]
             },
             "maxItems": 100
@@ -14879,11 +15238,20 @@
                     "$ref": "#/components/schemas/RenderedGuideBlock"
                   },
                   "maxItems": 50
+                },
+                "locale": {
+                  "type": "string",
+                  "enum": [
+                    "az",
+                    "ru",
+                    "en"
+                  ]
                 }
               },
               "required": [
                 "title",
-                "blocks"
+                "blocks",
+                "locale"
               ]
             },
             "maxItems": 100
