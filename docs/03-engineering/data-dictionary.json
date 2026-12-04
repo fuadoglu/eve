@@ -9621,6 +9621,16 @@
           ]
         },
         {
+          "name": "public_page_response",
+          "type": "jsonb",
+          "nullable": true,
+          "default": null,
+          "description": "Sahib ayarları, slug rotation və public content save üçün eyni açarın təsdiqlənmiş DTO cavabı.",
+          "validation": [
+            "public_page_response IS NULL OR (jsonb_typeof(public_page_response) = 'object' AND operation_id IN ('savePublicContent','updatePublicSettings','rotatePublicSlug'))"
+          ]
+        },
+        {
           "name": "response_status",
           "type": "integer",
           "nullable": true,
