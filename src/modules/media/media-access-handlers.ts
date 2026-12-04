@@ -4,6 +4,7 @@ import {
   createMediaProxyUrl, hashScopedLinkToken, verifyMediaProxySignature,
   type MediaAccessSource,
 } from "./media-proxy-contract.ts";
+import { createScopedLinkSession, isScopedLinkToken, readScopedLinkSession } from "./scoped-link-session.ts";
 import {
   MediaAccessExpiredError, MediaAccessNotFoundError, MediaAccessRateLimitError, MediaAccessUnavailableError,
 } from "./supabase-media-access.ts";
@@ -25,37 +26,37 @@ export async function handleMediaAccess(request: Request, mediaId: string, sessi
 }
 
 export async function handleScopedMediaAccess(request: Request, token: string, mediaId: string,
-  resolve: ResolveScopedSource, signingSecret: string): Promise<Response> {
-  if (!isToken(token) || !isUuid(mediaId)) return errorResponse(404, "NOT_FOUND");
+  resolve: ResolveScopedSource, signingSecret: string, appUrl: URL): Promise<Response> {
+  if (!isUuid(mediaId)) return errorResponse(404, "NOT_FOUND");
   try {
-    const tokenHash = await hashScopedLinkToken(token);
-    if (getCookie(request, "eve_scope") !== tokenHash) return errorResponse(404, "NOT_FOUND");
-    const source = await resolve(tokenHash, mediaId);
+    const scopeHash = readScopedLinkSession(request, signingSecret, token);
+    if (!scopeHash) return errorResponse(404, "NOT_FOUND");
+    const source = await resolve(scopeHash, mediaId);
     if (!source.link_expires_at) throw new MediaAccessNotFoundError();
     const signed = await createMediaProxyUrl({
-      baseUrl: request.url, mediaId, signingSecret, token, linkExpiresAt: source.link_expires_at,
+      baseUrl: appUrl.origin, mediaId, signingSecret, scopeHash, linkExpiresAt: source.link_expires_at,
     });
     return jsonResponse(200, { data: { media_id: mediaId, proxy_url: signed.url,
       expires_at: signed.expiresAt, access_mode: "revalidated_proxy" } });
   } catch (error) { return mapError(error); }
 }
 
-export async function handleLinkSession(request: Request, exchange: ExchangeToken, appUrl: URL): Promise<Response> {
+export async function handleLinkSession(
+  request: Request, exchange: ExchangeToken, appUrl: URL, signingSecret: string,
+): Promise<Response> {
   const body = await parseTokenBody(request, appUrl);
   if (!body.ok) return errorResponse(body.status, body.status === 403 ? "FORBIDDEN" : "VALIDATION_ERROR");
   try {
     const tokenHash = await hashScopedLinkToken(body.token);
     const link = await exchange(tokenHash);
-    const now = Date.now();
-    const expiryMs = Date.parse(link.expires_at);
-    if (!Number.isFinite(expiryMs) || expiryMs <= now) throw new MediaAccessNotFoundError();
-    const maxAge = Math.max(1, Math.floor((expiryMs - now) / 1000));
+    const now = Math.floor(Date.now() / 1000);
+    const expiresAt = Math.floor(Date.parse(link.expires_at) / 1000);
+    if (!Number.isSafeInteger(expiresAt) || expiresAt <= now) throw new MediaAccessNotFoundError();
+    const session = createScopedLinkSession(tokenHash, expiresAt, signingSecret);
+    const maxAge = expiresAt - now;
     const secure = appUrl.protocol === "https:" ? "; Secure" : "";
     const headers = privateHeaders();
-    // The cookie contains only a hash; the raw bearer must not reappear in a
-    // Set-Cookie path. Each scoped route compares this hash with its token.
-    const cookiePath = "/api/v1/s/";
-    headers.set("Set-Cookie", `eve_scope=${tokenHash}; Path=${cookiePath}; Max-Age=${maxAge}; HttpOnly; SameSite=Strict${secure}`);
+    headers.set("Set-Cookie", `eve_scope=${session}; Path=/api/v1/s/; Max-Age=${maxAge}; HttpOnly; SameSite=Strict${secure}`);
     return new Response(JSON.stringify({ data: { resource_type: link.resource_type, expires_at: link.expires_at },
       meta: { request_id: crypto.randomUUID() } }), { status: 200, headers });
   } catch (error) { return mapError(error); }
@@ -73,15 +74,15 @@ export async function handleAuthenticatedMediaContent(request: Request, mediaId:
   } catch (error) { return mapError(error); }
 }
 
-export async function handleScopedMediaContent(request: Request, token: string, mediaId: string,
+export async function handleScopedMediaContent(request: Request, token: string | undefined, mediaId: string,
   resolve: ResolveScopedSource, signingSecret: string, fetchObject: FetchObject): Promise<Response> {
-  if (!isToken(token) || !isUuid(mediaId)) return errorResponse(404, "NOT_FOUND");
+  if (!isUuid(mediaId)) return errorResponse(404, "NOT_FOUND");
   try {
-    const tokenHash = await hashScopedLinkToken(token);
-    if (getCookie(request, "eve_scope") !== tokenHash) return errorResponse(404, "NOT_FOUND");
-    const signature = await verifyProxyRequest(request, mediaId, signingSecret, tokenHash);
+    const scopeHash = readScopedLinkSession(request, signingSecret, token);
+    if (!scopeHash) return errorResponse(404, "NOT_FOUND");
+    const signature = await verifyProxyRequest(request, mediaId, signingSecret, scopeHash);
     if (!signature) return errorResponse(404, "NOT_FOUND");
-    const source = await resolve(tokenHash, mediaId);
+    const source = await resolve(scopeHash, mediaId);
     return streamAuthorizedMedia(source, await fetchObject(source));
   } catch (error) { return mapError(error); }
 }
@@ -146,22 +147,12 @@ async function parseTokenBody(request: Request, appUrl: URL): Promise<{ ok: true
   if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") return { ok: false, status: 400 };
   let value: unknown;
   try { value = await request.json(); } catch { return { ok: false, status: 400 }; }
-  if (!isRecord(value) || Object.keys(value).length !== 1 || typeof value.token !== "string" || !isToken(value.token)) {
+  if (!isRecord(value) || Object.keys(value).length !== 1 || typeof value.token !== "string" || !isScopedLinkToken(value.token)) {
     return { ok: false, status: 422 };
   }
   return { ok: true, token: value.token };
 }
 
-function getCookie(request: Request, name: string): string | null {
-  const cookie = request.headers.get("cookie") ?? "";
-  for (const part of cookie.split(";")) {
-    const [key, ...rest] = part.trim().split("=");
-    if (key === name) return rest.join("=") || "";
-  }
-  return null;
-}
-
-function isToken(value: string): boolean { return value.length >= 43 && value.length <= 256 && /^[A-Za-z0-9_-]+$/.test(value); }
 function isUuid(value: string): boolean { return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value); }
 function errorResponse(status: number, code: string): Response {
   return new Response(JSON.stringify({ error: { code, message: status === 404 ? "Fayl tapılmadı və ya giriş icazəsi yoxdur." : "Sorğu qəbul edilmədi.", request_id: crypto.randomUUID() } }),

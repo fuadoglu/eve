@@ -1,5 +1,6 @@
-import { createHash } from "node:crypto";
 import { getAppBaseUrl } from "../../lib/env/supabase-public.ts";
+import { getSupabaseSecretKey } from "../../lib/env/supabase-server.ts";
+import { isScopedLinkToken, readScopedLinkSession } from "../media/scoped-link-session.ts";
 
 export class TaskLinkApiError extends Error {
   readonly code: string;
@@ -25,7 +26,7 @@ export async function handleCreateTaskLink(request: Request, taskId: string, cre
   try {
     const value = await create(taskId, expires ?? null, parsed.key);
     if (!isRecord(value) || !isUuid(value.link_id) || typeof value.expires_at !== "string"
-      || typeof value.token !== "string" || !isToken(value.token)) throw new TaskLinkApiError("PROVIDER_UNAVAILABLE");
+      || typeof value.token !== "string" || !isScopedLinkToken(value.token)) throw new TaskLinkApiError("PROVIDER_UNAVAILABLE");
     const url = new URL(`/s/${encodeURIComponent(value.token)}`, getAppBaseUrl().url).toString();
     const message = "Tapşırığı Eve-də açın.";
     const whatsapp = `https://wa.me/?text=${encodeURIComponent(`${message}\n${url}`)}`;
@@ -82,13 +83,11 @@ async function parseMutation(request: Request, allowed: string[]): Promise<
   { ok: true; body: Record<string, unknown>; key: string } | { ok: false; response: Response }
 > {
   const origin = request.headers.get("origin");
-  let canonical: string;
-  try { canonical = getAppBaseUrl().url; }
+  let canonical: URL;
+  try { canonical = new URL(getAppBaseUrl().url); }
   catch { return { ok: false, response: fail(503, "PROVIDER_UNAVAILABLE") }; }
-  try {
-    if (!origin || new URL(origin).origin !== canonical || new URL(request.url).origin !== canonical)
-      return { ok: false, response: fail(403, "FORBIDDEN") };
-  } catch { return { ok: false, response: fail(403, "FORBIDDEN") }; }
+  if (origin !== canonical.origin || request.headers.get("host") !== canonical.host)
+    return { ok: false, response: fail(403, "FORBIDDEN") };
   const key = request.headers.get("idempotency-key") ?? "";
   if (!/^[A-Za-z0-9_-]{16,128}$/.test(key)) return { ok: false, response: fail(400, "VALIDATION_ERROR") };
   if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json")
@@ -101,11 +100,8 @@ async function parseMutation(request: Request, allowed: string[]): Promise<
 }
 
 export function getScopedLinkRequestHash(request: Request, token: string): string | null {
-  if (!isToken(token)) return null;
-  const expected = createHash("sha256").update(token).digest("hex");
-  const cookie = (request.headers.get("cookie") ?? "").split(";").map((part) => part.trim())
-    .find((part) => part.startsWith("eve_scope="))?.slice("eve_scope=".length);
-  return cookie === expected ? expected : null;
+  try { return readScopedLinkSession(request, getSupabaseSecretKey(), token); }
+  catch { return null; }
 }
 
 function validScopedExpense(value: unknown): value is ScopedExpenseProposal {
@@ -149,4 +145,3 @@ function headers(): Headers { return new Headers({ "Content-Type": "application/
   "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow" }); }
 function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === "object" && value !== null && !Array.isArray(value); }
 function isUuid(value: unknown): value is string { return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value); }
-function isToken(value: string): boolean { return value.length >= 43 && value.length <= 256 && /^[A-Za-z0-9_-]+$/.test(value); }
