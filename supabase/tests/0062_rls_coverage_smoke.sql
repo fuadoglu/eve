@@ -196,6 +196,30 @@ begin
     raise exception 'guide public index executor policy missing or mis-scoped';
   end if;
 
+  if not exists (select 1 from pg_roles where rolname='public_availability_reader'
+       and not rolcanlogin and not rolbypassrls and not rolsuper and not rolinherit)
+     or exists (select 1 from pg_auth_members m where m.member='public_availability_reader'::regrole
+       or (m.roleid='public_availability_reader'::regrole and not (
+         m.member='postgres'::regrole and m.admin_option and not m.set_option and not m.inherit_option
+       )))
+     or has_schema_privilege('public_availability_reader','api','CREATE')
+     or has_schema_privilege('public_availability_reader','app_private','CREATE') then
+    raise exception 'public availability reader boundary is unsafe';
+  end if;
+
+  if (select count(*) from pg_policy where polroles=array['public_availability_reader'::regrole::oid]) <> 4
+     or (select count(*) from (values
+       ('public_pages','public_pages_availability_read'),
+       ('properties','properties_availability_read'),
+       ('subscriptions','subscriptions_availability_read'),
+       ('occupancy','occupancy_availability_read')
+     ) expected(table_name,policy_name)
+     join pg_class c on c.relname=expected.table_name and c.relnamespace='app_private'::regnamespace
+     join pg_policy p on p.polrelid=c.oid and p.polname=expected.policy_name and p.polcmd='r'
+       and p.polroles=array['public_availability_reader'::regrole::oid]) <> 4 then
+    raise exception 'public availability reader policies missing or mis-scoped';
+  end if;
+
   -- Read policies are explicitly allowlisted by table and role.
   select count(*) into bad_count
   from (values
@@ -330,7 +354,7 @@ begin
   select count(*) into table_count
   from pg_policy p join pg_class c on c.oid=p.polrelid
   where c.relnamespace='app_private'::regnamespace;
-  if table_count <> 239 then
+  if table_count <> 243 then
     raise exception 'unexpected private table policies: %',table_count;
   end if;
   if (select count(*) from pg_policy
