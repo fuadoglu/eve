@@ -6705,6 +6705,81 @@
         "x-safe-read": true
       }
     },
+    "/public/properties/{slug}/media/{mediaId}": {
+      "get": {
+        "operationId": "readPublicPropertyPhoto",
+        "summary": "Dərc edilmiş evin təsdiqli fotosu",
+        "description": "Cari aktiv slug və dərc edilmiş qalereya üzvlüyü yoxlanır. Storage ünvanı cavabda verilmir.",
+        "tags": [
+          "public"
+        ],
+        "x-requirements": [
+          "R11"
+        ],
+        "x-capability": "public.published.read",
+        "x-entitlement": "public_enabled",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 80,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "name": "mediaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Metadata-sız dərc edilmiş foto",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-safe-read": true
+      }
+    },
     "/public/properties/{slug}/availability": {
       "get": {
         "operationId": "readPublicAvailability",
@@ -14120,6 +14195,11 @@
           "show_map": {
             "type": "boolean"
           },
+          "exact_address_label": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 500
+          },
           "show_exact_address": {
             "type": "boolean"
           },
@@ -14165,6 +14245,11 @@
           },
           "show_map": {
             "type": "boolean"
+          },
+          "exact_address_label": {
+            "type": ["string", "null"],
+            "minLength": 1,
+            "maxLength": 500
           },
           "show_exact_address": {
             "type": "boolean"
@@ -14224,7 +14309,8 @@
               "type": "string",
               "format": "uuid"
             },
-            "maxItems": 40
+            "maxItems": 40,
+            "uniqueItems": true
           },
           "approximate_lat": {
             "type": "number",
