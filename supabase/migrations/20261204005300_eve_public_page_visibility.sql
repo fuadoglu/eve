@@ -111,6 +111,7 @@ end;
 $$;
 revoke all on function app_private.bootstrap_public_property_page()
   from public,anon,authenticated,service_role;
+grant execute on function app_private.bootstrap_public_property_page() to session_user;
 
 reset role;
 
@@ -126,6 +127,7 @@ where not exists (select 1 from app_private.public_pages pp where pp.property_id
 on conflict (property_id) do nothing;
 
 set role app_executor;
+revoke execute on function app_private.bootstrap_public_property_page() from session_user;
 
 -- The authenticated shell supplies a property ID only. Owner identifiers are
 -- derived here and no command uses a caller-supplied tenant identifier.
@@ -325,7 +327,7 @@ begin
   select * into strict v_page from app_private.public_pages pp
   where pp.property_id=p_property_id and pp.owner_account_id=v_owner;
   v_snapshot := v_page.published_snapshot;
-  return jsonb_build_object('version',v_page.version,'content',
+  return jsonb_build_object('version',v_page.version,'enabled',v_page.enabled,'content',
     case when v_snapshot->>'schema_version'='1'
       then jsonb_build_object('locales',v_snapshot->'locales','default_locale',v_snapshot->'default_locale',
         'amenities',v_snapshot->'amenities','media_ids',v_snapshot->'media_ids',

@@ -93,6 +93,11 @@ export function renderPublishedProperty(property: PublishedProperty): string {
         ${detailItems ? `<dl>${detailItems}</dl>` : ""}</section>`
     : "";
 
+  const cover = property.media[0];
+  const shortDescription = Array.from(property.description.replace(/\s+/gu, " ").trim()).slice(0, 160).join("");
+  const sharing = [
+    ["og:title", property.title], ["og:description", shortDescription], ["og:image", cover?.url],
+  ].flatMap(([name, value]) => value ? [`<meta property="${name}" content="${escapeHtml(value)}">`] : []).join("");
   return document(locale, property.title,
     `<header><strong>Eve</strong>${languageLinks}</header>
     <main>
@@ -102,7 +107,7 @@ export function renderPublishedProperty(property: PublishedProperty): string {
       ${textList(copy.amenities, property.amenities)}
       ${textList(copy.rules, property.rules)}
       ${location}
-    </main>`);
+    </main>`, sharing);
 }
 
 export function renderPublicStatus(title: string, message: string): string {
@@ -124,7 +129,7 @@ function textList(title: string, items: string[]): string {
   return `<section class="details"><h2>${escapeHtml(title)}</h2><ul>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul></section>`;
 }
 
-function document(locale: string, title: string, body: string): string {
+function document(locale: string, title: string, body: string, sharing = ""): string {
   return `<!doctype html>
 <html lang="${locale}">
 <head>
@@ -132,6 +137,7 @@ function document(locale: string, title: string, body: string): string {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow, noarchive">
   <title>${escapeHtml(title)}</title>
+  ${sharing}
   <style>${STYLE}</style>
 </head>
 <body>${body}</body>

@@ -69,7 +69,10 @@ test("standalone HTML escapes public text and contains only localized listing ma
   assert.match(html, /Open &amp; safe &lt;img src=&quot;name&quot;&gt;/);
   assert.match(html, /<img src="\/api\/v1\/public\/properties\//);
   assert.match(html, /90,071,992,547,409\.91/);
-  assert.doesNotMatch(html, /https:\/\/eve\.example|<script|<link|og:|<form|mailto:|tel:|app-shell/);
+  assert.match(html, /<meta property="og:title" content="House &lt;script&gt;/);
+  assert.match(html, /<meta property="og:description" content="Open &amp; safe &lt;img/);
+  assert.ok(html.includes(`<meta property="og:image" content="${origin}/api/v1/public/properties/${slug}/media/${photo}">`));
+  assert.doesNotMatch(html, /<script|<link|<form|mailto:|tel:|app-shell/);
   const missing = renderPublicStatus("Səhifə mövcud deyil", "Bu keçid üzrə ictimai təqdimat tapılmadı.");
   assert.match(missing, /name="robots" content="noindex, nofollow, noarchive"/);
   assert.doesNotMatch(missing, /Seaside house|photo|api\/v1|og:|<form/);

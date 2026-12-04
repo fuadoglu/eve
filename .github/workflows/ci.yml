@@ -368,6 +368,7 @@ jobs:
           docker exec -i '${{ job.services.postgres.id }}' psql -U postgres -d eve_schema_test -v ON_ERROR_STOP=1 < supabase/migrations/20261204005000_eve_media_orphan_cleanup.sql
           docker exec -i '${{ job.services.postgres.id }}' psql -U postgres -d eve_schema_test -v ON_ERROR_STOP=1 < supabase/migrations/20261204005100_eve_public_property_preview.sql
           docker exec -i '${{ job.services.postgres.id }}' psql -U postgres -d eve_schema_test -v ON_ERROR_STOP=1 < supabase/migrations/20261204005200_eve_guide_locale_draft.sql
+          docker exec -i '${{ job.services.postgres.id }}' psql -U postgres -d eve_schema_test -v ON_ERROR_STOP=1 < supabase/migrations/20261204005300_eve_public_page_visibility.sql
       - name: Public photo derivative finalize and grant smoke
         run: docker exec -i '${{ job.services.postgres.id }}' psql -U postgres -d eve_schema_test -v ON_ERROR_STOP=1 < supabase/tests/0223_public_photo_finalize_smoke.sql
       - name: Media orphan cleanup lease and retention scope smoke
@@ -376,6 +377,8 @@ jobs:
         run: docker exec -i '${{ job.services.postgres.id }}' psql -U postgres -d eve_schema_test -v ON_ERROR_STOP=1 < supabase/tests/0241_public_property_preview_smoke.sql
       - name: Guide drafts, idempotency and media scope smoke
         run: docker exec -i '${{ job.services.postgres.id }}' psql -U postgres -d eve_schema_test -v ON_ERROR_STOP=1 < supabase/tests/0231_guide_locale_draft_smoke.sql
+      - name: Public settings, publication and neutral revocation smoke
+        run: docker exec -i '${{ job.services.postgres.id }}' psql -U postgres -d eve_schema_test -v ON_ERROR_STOP=1 < supabase/tests/0242_public_page_visibility_smoke.sql
       - name: Task link revoke, scoped expense, and replay smoke
         run: docker exec -i '${{ job.services.postgres.id }}' psql -U postgres -d eve_schema_test -v ON_ERROR_STOP=1 < supabase/tests/0074_task_link_http_smoke.sql
       - name: Inventory copy/import tenant and idempotency smoke
@@ -496,6 +499,8 @@ jobs:
           docker exec -i supabase_db_eve psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 \
             < supabase/tests/0231_guide_locale_draft_smoke.sql
           docker exec -i supabase_db_eve psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 \
+            < supabase/tests/0242_public_page_visibility_smoke.sql
+          docker exec -i supabase_db_eve psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 \
             < supabase/tests/0240_billing_period_apply_smoke.sql
           docker exec -i supabase_db_eve psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 \
             < supabase/tests/0065_task_transition_history_smoke.sql
@@ -554,7 +559,7 @@ jobs:
           export NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="${PUBLISHABLE_KEY:-$ANON_KEY}"
           export SUPABASE_SECRET_KEY="$SERVICE_ROLE_KEY"
           node --conditions=react-server --experimental-strip-types scripts/test-local-media-storage.ts
-      - name: Local authenticated public preview browser and Storage acceptance
+      - name: Local public preview, publication and Storage browser acceptance
         run: |
           eval "$(npx -y supabase@3.1.0 status -o env)"
           export NEXT_PUBLIC_SUPABASE_URL="$API_URL"

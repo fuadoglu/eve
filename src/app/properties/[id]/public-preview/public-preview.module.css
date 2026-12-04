@@ -68,3 +68,10 @@
 .details { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); margin: 0; }
 .details div { display: grid; gap: var(--space-1); }
 .details dd { margin: 0; font-weight: 600; }
+
+.form label.toggle {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.toggle input { flex: 0 0 auto; width: 18px; height: 18px; }

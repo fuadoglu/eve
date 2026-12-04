@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
-  parsePublicPreviewContext, previewPhotoPath, projectPublicPreview, type PublicPreviewContext, type PublicProperty,
+  parsePublicPreviewContext, previewPhotoPath, projectPublicPreview, type PublicLocale, type PublicPreviewContext, type PublicProperty,
 } from "@/modules/publishing/public-property";
+import type { ContentContext } from "@/modules/publishing/public-page-management";
 import styles from "./public-preview.module.css";
 
 type Loaded =
@@ -56,7 +57,18 @@ export function PublicPreviewEditor({ propertyId }: { propertyId: string }) {
   </section>;
 }
 
-function PreviewForm({ context }: { context: PublicPreviewContext }) {
+type PublishingForm = {
+  snapshot: ContentContext;
+  initialLocale: PublicLocale;
+  pending: boolean;
+  save: (input: Record<string, unknown>) => void;
+};
+
+export function PreviewForm({ context, publishing }: { context: PublicPreviewContext; publishing?: PublishingForm }) {
+  const [locale, setLocale] = useState<PublicLocale>(publishing?.initialLocale ?? "az");
+  const content = publishing?.snapshot.content;
+  const localeContent = content?.locales[locale];
+  const [reviewed, setReviewed] = useState<Record<string, unknown> | null>(null);
   const [preview, setPreview] = useState<ReturnType<typeof projectPublicPreview>>(null);
   const [invalid, setInvalid] = useState(false);
   const previewHeading = useRef<HTMLHeadingElement>(null);
@@ -66,7 +78,7 @@ function PreviewForm({ context }: { context: PublicPreviewContext }) {
     const data = new FormData(event.currentTarget);
     const latitude = String(data.get("latitude") ?? "").trim();
     const longitude = String(data.get("longitude") ?? "").trim();
-    const next = projectPublicPreview(context, {
+    const draft = {
       locale: data.get("locale"),
       title: data.get("title"),
       description: data.get("description"),
@@ -77,38 +89,44 @@ function PreviewForm({ context }: { context: PublicPreviewContext }) {
         approximate_lat: latitude !== "" ? Number(latitude) : undefined,
         approximate_lng: longitude !== "" ? Number(longitude) : undefined,
       } : {}),
-    }, window.location.origin);
+    };
+    const next = projectPublicPreview(context, draft, window.location.origin);
+    setReviewed(publishing && next ? {
+      ...draft,
+      expected_version: publishing.snapshot.version,
+      ...(latitude || longitude ? {} : { approximate_lat: null, approximate_lng: null }),
+    } : null);
     setInvalid(!next);
     setPreview(next);
     if (next) requestAnimationFrame(() => previewHeading.current?.focus());
   }
 
   return <div className={styles.workspace}>
-    <form className={styles.form} onSubmit={showPreview}>
-      <label>Dil<select name="locale" defaultValue="az">
+    <form className={styles.form} onSubmit={showPreview} onChange={publishing ? () => { setReviewed(null); setPreview(null); } : undefined}>
+      <label>Dil<select name="locale" value={locale} onChange={(event) => setLocale(event.target.value as PublicLocale)}>
         <option value="az">Azərbaycanca</option>
         <option value="ru">Русский</option>
         <option value="en">English</option>
       </select></label>
-      <label>Başlıq<input name="title" defaultValue={context.title} required maxLength={120} /></label>
-      <label>Təsvir<textarea name="description" maxLength={5000} rows={4} aria-describedby="public-content-privacy" /></label>
+      <label>Başlıq<input key={publishing ? `title-${locale}` : undefined} name="title" defaultValue={localeContent?.title ?? context.title} required maxLength={120} /></label>
+      <label>Təsvir<textarea key={publishing ? `description-${locale}` : undefined} name="description" defaultValue={localeContent?.description} maxLength={5000} rows={4} aria-describedby="public-content-privacy" /></label>
       <p id="public-content-privacy" className={styles.hint}>Telefon, email, qapı kodu və qonaq məlumatını ictimai məzmuna, şəkillərə və videolara daxil etməyin.</p>
-      <label>İmkanlar<textarea name="amenities" rows={3} aria-describedby="preview-lines" /></label>
-      <label>Ev qaydaları<textarea name="rules" rows={3} aria-describedby="preview-lines" /></label>
+      <label>İmkanlar<textarea name="amenities" rows={3} defaultValue={content?.amenities.join("\n")} aria-describedby="preview-lines" /></label>
+      <label>Ev qaydaları<textarea key={publishing ? `rules-${locale}` : undefined} name="rules" rows={3} defaultValue={localeContent?.rules.join("\n")} aria-describedby="preview-lines" /></label>
       <p id="preview-lines" className={styles.hint}>Hər bəndi ayrıca sətirdə yazın.</p>
       {context.media.length > 0 && <fieldset className={styles.photos}>
         <legend>Önbaxışdakı şəkillər</legend>
         <div className={styles.photoGrid}>
           {context.media.map(({ id }, index) => <label className={styles.photoChoice} key={id}>
             <img src={previewPhotoPath(id)} alt="" loading="lazy" />
-            <span><input type="checkbox" name="media" value={id} /> Şəkil {index + 1}</span>
+            <span><input type="checkbox" name="media" value={id} defaultChecked={content?.media_ids.includes(id)} /> Şəkil {index + 1}</span>
           </label>)}
         </div>
       </fieldset>}
-      {context.show_map && <fieldset className={styles.coordinates}>
+      {(context.show_map || publishing) && <fieldset className={styles.coordinates}>
         <legend>Təxmini mövqe</legend>
-        <label>Enlik<input type="number" name="latitude" min={-90} max={90} step="any" inputMode="decimal" /></label>
-        <label>Uzunluq<input type="number" name="longitude" min={-180} max={180} step="any" inputMode="decimal" /></label>
+        <label>Enlik<input type="number" name="latitude" defaultValue={content?.approximate_lat ?? undefined} min={-90} max={90} step="any" inputMode="decimal" /></label>
+        <label>Uzunluq<input type="number" name="longitude" defaultValue={content?.approximate_lng ?? undefined} min={-180} max={180} step="any" inputMode="decimal" /></label>
       </fieldset>}
       {invalid && <p role="alert" className={styles.error}>Başlığı, siyahı bəndlərinin uzunluğunu və xəritə koordinatlarını yoxlayın.</p>}
       <button className="today-primary-action" type="submit">Önbaxışı göstər</button>
@@ -117,6 +135,15 @@ function PreviewForm({ context }: { context: PublicPreviewContext }) {
       <h2 id="public-preview-heading" ref={previewHeading} tabIndex={-1}>İctimai görünüş</h2>
       {preview.contactRedacted && <p role="status" className={styles.hint}>Aşkarlanan telefon və email məlumatı önbaxışda gizlədilib.</p>}
       <PropertyCard property={preview.property} />
+      {publishing && reviewed && <>
+        <p className={styles.hint}>{publishing.snapshot.enabled
+          ? "Saxladıqdan sonra bu dəyişikliklər ictimai keçiddə görünəcək."
+          : "Məzmun bağlı səhifədə saxlanacaq. Səhifəni sahibi aça bilər."}</p>
+        <button type="button" className="today-primary-action" disabled={publishing.pending}
+          onClick={() => publishing.save(reviewed)}>
+          {publishing.pending ? "Saxlanılır…" : publishing.snapshot.enabled ? "Saxla və dərc et" : "Məzmunu saxla"}
+        </button>
+      </>}
     </section>}
   </div>;
 }

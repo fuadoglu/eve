@@ -18,6 +18,13 @@ begin
       'api.list_guides(uuid,uuid,integer)'::regprocedure,
       'api.get_guide_locale(uuid,text)'::regprocedure,
       'api.list_guide_draft_media(uuid)'::regprocedure,
+      'api.get_public_page_settings(uuid)'::regprocedure,
+      'api.get_public_page_content_context(uuid)'::regprocedure,
+      'api.update_public_page_settings(uuid,jsonb,text)'::regprocedure,
+      'api.rotate_public_page_slug(uuid,bigint,text)'::regprocedure,
+      'api.update_public_page_content(uuid,jsonb,text)'::regprocedure,
+      'api.get_published_property_for_server(text,text)'::regprocedure,
+      'api.get_published_property_photo_for_server(text,uuid)'::regprocedure,
       'api.read_current_reservation(uuid)'::regprocedure,
       'api.list_visible_property_summaries(uuid,integer)'::regprocedure,
       'api.list_calendar_property_options(uuid,integer)'::regprocedure,
@@ -83,8 +90,13 @@ begin
       or (p.oid in ('api.claim_media_cleanup_for_server(integer)'::regprocedure,
                     'api.complete_media_cleanup_for_server(uuid,uuid)'::regprocedure)
           and p.proowner <> 'media_cleanup_executor'::regrole)
+      or (p.oid in ('api.get_published_property_for_server(text,text)'::regprocedure,
+                    'api.get_published_property_photo_for_server(text,uuid)'::regprocedure)
+          and p.proowner <> 'public_page_reader'::regrole)
       or (p.oid not in ('api.is_my_session_active()'::regprocedure,'api.revoke_my_sessions()'::regprocedure,
                        'api.claim_media_cleanup_for_server(integer)'::regprocedure,
+                       'api.get_published_property_for_server(text,text)'::regprocedure,
+                       'api.get_published_property_photo_for_server(text,uuid)'::regprocedure,
                        'api.complete_media_cleanup_for_server(uuid,uuid)'::regprocedure)
           and p.proowner <> 'app_executor'::regrole)
       or not p.prosecdef
@@ -93,6 +105,9 @@ begin
                         'api.create_property_idempotent(text,text,text,text)'::regprocedure,
                         'api.create_guide(jsonb,text)'::regprocedure,
                         'api.save_guide_locale(uuid,text,jsonb,text)'::regprocedure,
+                        'api.update_public_page_settings(uuid,jsonb,text)'::regprocedure,
+                        'api.rotate_public_page_slug(uuid,bigint,text)'::regprocedure,
+                        'api.update_public_page_content(uuid,jsonb,text)'::regprocedure,
                         'api.create_room(uuid,text,integer)'::regprocedure,
                         'api.create_inventory_item(uuid,uuid,text,numeric,text,text,numeric,bigint,date,date,text,text,text,uuid[])'::regprocedure,
                         'api.apply_inventory_template(uuid,text,text)'::regprocedure,
@@ -134,6 +149,9 @@ begin
                     'api.create_property_idempotent(text,text,text,text)'::regprocedure,
                     'api.create_guide(jsonb,text)'::regprocedure,
                     'api.save_guide_locale(uuid,text,jsonb,text)'::regprocedure,
+                    'api.update_public_page_settings(uuid,jsonb,text)'::regprocedure,
+                    'api.rotate_public_page_slug(uuid,bigint,text)'::regprocedure,
+                    'api.update_public_page_content(uuid,jsonb,text)'::regprocedure,
                     'api.create_room(uuid,text,integer)'::regprocedure,
                     'api.create_inventory_item(uuid,uuid,text,numeric,text,text,numeric,bigint,date,date,text,text,text,uuid[])'::regprocedure,
                     'api.apply_inventory_template(uuid,text,text)'::regprocedure,
@@ -174,6 +192,8 @@ begin
       or has_function_privilege('anon',p.oid,'EXECUTE')
       or has_function_privilege('service_role',p.oid,'EXECUTE') is distinct from
         (p.oid in ('api.transition_task(uuid,integer,text,text,text,text,uuid[],text)'::regprocedure,
+                   'api.get_published_property_for_server(text,text)'::regprocedure,
+                   'api.get_published_property_photo_for_server(text,uuid)'::regprocedure,
                    'api.finalize_media_upload_for_server(uuid,uuid,text,bigint,integer,text,text)'::regprocedure,
                    'api.finalize_public_photo_for_server(uuid,uuid,text,bigint,text,text)'::regprocedure,
                    'api.get_public_preview_photo_for_server(uuid,uuid)'::regprocedure,
@@ -194,6 +214,8 @@ begin
                    'api.retry_outbox(uuid,uuid,text,integer)'::regprocedure))
       or has_function_privilege('authenticated',p.oid,'EXECUTE') is distinct from
         (p.oid not in ('api.create_task_link(uuid,uuid,uuid,text,text,text,timestamptz)'::regprocedure,
+                       'api.get_published_property_for_server(text,text)'::regprocedure,
+                       'api.get_published_property_photo_for_server(text,uuid)'::regprocedure,
       'api.revoke_task_link(uuid,uuid,uuid)'::regprocedure,
       'api.read_scoped_task_for_server(text)'::regprocedure,
       'api.transition_scoped_task_for_server(text,integer,text,text,text,text,uuid[],jsonb)'::regprocedure,
@@ -218,7 +240,7 @@ begin
   select count(*) into mismatch_count
   from pg_proc p
   where p.pronamespace='api'::regnamespace;
-  if mismatch_count <> 64 then
+  if mismatch_count <> 71 then
     raise exception 'api RPC inventory changed: %', mismatch_count;
   end if;
 
