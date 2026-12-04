@@ -28,6 +28,10 @@ Server errors/p95, auth delivery failure, DB pool/slow queries, cron heartbeat/l
 
 Alert sahibi təyin edilməlidir. Alert testlə tetiklenmədən “monitoring aktivdir” yazılmır. Pending payment reconcile threshold ilkin 15 dəqiqə; provider limitinə uyğun tuning edilir.
 
+## Yarımçıq media təmizlənməsi
+
+Etibarlı scheduler `pnpm media:cleanup` əmrini uyğun mühitin Supabase URL-i və server credential-ı ilə işlədir. Bir çağırış 10 obyekt qrupunu claim edir. Hər lease 5 dəqiqədir. Əmr yalnız `claimed`, `completed` və `retryable` saylarını yazır. Silmə və ya nəticənin qeydində xəta varsa, cari lease bitdikdən sonra növbəti çağırış işi təkrar götürə bilər. İlk hosted işəsalma və Storage nəticəsi ayrıca yoxlanır.
+
 ## Hadisələr
 
 Tenant sızması: təsirlənmiş route/flag disable, scoped access revoke, evidence redacted qorunur, digər tenants yoxlanır, sahibə fakt əsaslı məlumat. Payment mismatch: avtomatik ikinci charge yox, provider status lookup və order/line audit. Cron dayanması: manual idempotent catch-up; occupancy write yenə expired hold-u yoxlayır.

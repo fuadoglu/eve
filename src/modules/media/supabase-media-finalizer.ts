@@ -4,6 +4,8 @@ import { createClient } from "@supabase/supabase-js";
 import { getSupabasePublicConfig } from "../../lib/env/supabase-public.ts";
 import { getSupabaseSecretKey } from "../../lib/env/supabase-server.ts";
 import { MediaValidationError, validateMediaBytes, type MediaKind, type ValidatedMedia } from "./media-validation.ts";
+import { MEDIA_BUCKETS, publicPhotoObjectKey } from "./media-storage-contract.ts";
+import { sanitizePublicPhoto } from "./public-photo.ts";
 
 export type MediaFinalizeResult = {
   id: string;
@@ -26,6 +28,7 @@ type PendingMediaSource = {
   mime: string;
   max_size_bytes: number;
   duration_seconds: number | null;
+  upload_expires_at: string;
 };
 
 type FinalizeReplay = { replay: true; result: MediaFinalizeResult };
@@ -48,6 +51,8 @@ export async function finalizeMediaUpload(input: {
 }): Promise<MediaFinalizeResult> {
   const source = await loadPendingSource(input.actorUserId, input.mediaId, input.idempotencyKey);
   if (source.replay) return source.result;
+  const expiresAt = Date.parse(source.upload_expires_at);
+  if (expiresAt <= Date.now()) throw new MediaFinalizeNotFoundError();
   const client = getApiClient();
   const { url } = getSupabasePublicConfig();
   const secretKey = getSupabaseSecretKey();
@@ -59,6 +64,7 @@ export async function finalizeMediaUpload(input: {
       headers: { apikey: secretKey, Authorization: `Bearer ${secretKey}` },
       cache: "no-store",
       redirect: "error",
+      signal: AbortSignal.timeout(Math.min(30_000, Math.max(1, expiresAt - Date.now()))),
     });
   } catch {
     throw new MediaFinalizeUnavailableError();
@@ -81,14 +87,30 @@ export async function finalizeMediaUpload(input: {
     throw new MediaFinalizeUnavailableError();
   }
 
+  const publicPhoto = kind === "image" && (source.classification === "public_property" || source.classification === "public_guide");
+  if (publicPhoto) {
+    const photo = await sanitizePublicPhoto(bytes, source.max_size_bytes);
+    verified = validateMediaBytes({
+      kind,
+      declaredMime: source.mime,
+      maxSizeBytes: source.max_size_bytes,
+      declaredDurationSeconds: null,
+      bytes: photo,
+    });
+    const photoUrl = new URL(
+      `/storage/v1/object/${encodeURIComponent(source.bucket)}/${publicPhotoObjectKey(source.id)}`, url,
+    );
+    await storePublicPhoto(photoUrl, photo, verified, secretKey, expiresAt);
+  }
+
   let result: { data: unknown; error: { code?: string } | null };
   try {
-    result = await client.schema("api").rpc("finalize_media_upload_for_server", {
+    result = await client.schema("api").rpc(publicPhoto ? "finalize_public_photo_for_server" : "finalize_media_upload_for_server", {
       p_actor_user_id: input.actorUserId,
       p_media_id: input.mediaId,
       p_mime: verified.mime,
       p_size_bytes: verified.sizeBytes,
-      p_duration_seconds: verified.durationSeconds === null ? null : Math.ceil(verified.durationSeconds),
+      ...(publicPhoto ? {} : { p_duration_seconds: verified.durationSeconds === null ? null : Math.ceil(verified.durationSeconds) }),
       p_sha256: verified.sha256,
       p_idempotency_key: input.idempotencyKey,
     });
@@ -104,6 +126,41 @@ export async function finalizeMediaUpload(input: {
   }
   if (!isMediaFinalizeResult(result.data)) throw new MediaFinalizeUnavailableError();
   return result.data;
+}
+
+async function storePublicPhoto(url: URL, bytes: Uint8Array, verified: ValidatedMedia, secret: string, expiresAt: number): Promise<void> {
+  const auth = { apikey: secret, Authorization: `Bearer ${secret}` };
+  const remaining = expiresAt - Date.now();
+  if (remaining <= 0) throw new MediaFinalizeNotFoundError();
+  const signal = AbortSignal.timeout(Math.min(30_000, remaining));
+  try {
+    const stored = await fetch(url, {
+      method: "POST",
+      headers: { ...auth, "Content-Type": verified.mime, "x-upsert": "false", "Cache-Control": "no-store" },
+      body: Uint8Array.from(bytes),
+      cache: "no-store",
+      redirect: "error",
+      signal,
+    });
+    if (stored.ok) {
+      await stored.body?.cancel();
+      return;
+    }
+    await stored.body?.cancel();
+
+    // Another finalize attempt may already have written this immutable path.
+    const existing = await fetch(url, { headers: auth, cache: "no-store", redirect: "error", signal });
+    if (!existing.ok) {
+      await existing.body?.cancel();
+      throw new MediaFinalizeUnavailableError();
+    }
+    const existingBytes = await readBoundedMediaResponse(existing, verified.sizeBytes);
+    if (existingBytes.byteLength !== bytes.byteLength || !Buffer.from(bytes).equals(Buffer.from(existingBytes))) {
+      throw new MediaFinalizeUnavailableError();
+    }
+  } catch {
+    throw new MediaFinalizeUnavailableError();
+  }
 }
 
 export async function readBoundedMediaResponse(response: Response, maxSizeBytes: number): Promise<Uint8Array> {
@@ -191,18 +248,14 @@ function isFinalizeReplay(value: unknown): value is FinalizeReplay {
 
 function isPendingMediaSource(value: unknown, expectedId: string): value is PendingMediaSource {
   if (!isRecord(value)) return false;
-  const buckets: Record<string, string> = {
-    public_property: "eve-public-property", public_guide: "eve-public-guide",
-    private_guest: "eve-private-guest", private_receipt: "eve-private-receipt",
-    private_inspection: "eve-private-inspection", private_task: "eve-private-task",
-    private_inventory: "eve-private-inventory",
-  };
   return value.replay === false && value.id === expectedId && typeof value.classification === "string"
-    && buckets[value.classification] === value.bucket && isAllowedBucket(value.bucket)
+    && Object.hasOwn(MEDIA_BUCKETS, value.classification)
+    && MEDIA_BUCKETS[value.classification as keyof typeof MEDIA_BUCKETS] === value.bucket
     && value.object_key === expectedId
     && ["image/jpeg", "image/png", "image/webp", "video/mp4", "audio/webm", "audio/mp4", "application/pdf"].includes(value.mime as string)
     && Number.isSafeInteger(value.max_size_bytes) && Number(value.max_size_bytes) > 0
     && Number(value.max_size_bytes) <= 104857600
+    && typeof value.upload_expires_at === "string" && Number.isFinite(Date.parse(value.upload_expires_at))
     && (value.duration_seconds === null || Number.isSafeInteger(value.duration_seconds));
 }
 
@@ -215,12 +268,6 @@ function isMediaFinalizeResult(value: unknown): value is MediaFinalizeResult {
     && typeof value.created_at === "string" && typeof value.updated_at === "string";
 }
 
-function isAllowedBucket(bucket: unknown): bucket is string {
-  return typeof bucket === "string" && [
-    "eve-public-property", "eve-public-guide", "eve-private-guest", "eve-private-receipt",
-    "eve-private-inspection", "eve-private-task", "eve-private-inventory",
-  ].includes(bucket);
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

@@ -248,8 +248,17 @@ begin
   select count(*) into table_count
   from pg_policy p join pg_class c on c.oid=p.polrelid
   where c.relnamespace='app_private'::regnamespace;
-  if table_count <> 192 then
+  if table_count <> 194 then
     raise exception 'unexpected private table policies: %',table_count;
+  end if;
+  if (select count(*) from pg_policy
+      where polroles=array['media_cleanup_executor'::regrole::oid]) <> 2
+    or (select count(*) from pg_policy
+      where polrelid='app_private.media_assets'::regclass
+        and polroles=array['media_cleanup_executor'::regrole::oid]
+        and ((polname='media_assets_cleanup_read' and polcmd='r')
+          or (polname='media_assets_cleanup_update' and polcmd='w'))) <> 2 then
+    raise exception 'media cleanup executor policies missing or mis-scoped';
   end if;
   if (select count(*) from (values
         ('notification_preferences','notification_preferences_scheduler_read','r'),

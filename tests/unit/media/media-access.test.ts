@@ -5,8 +5,8 @@ import {
   handleAuthenticatedMediaContent, handleLinkSession, handleMediaAccess,
   handleScopedMediaAccess, handleScopedMediaContent,
 } from "../../../src/modules/media/media-access-handlers.ts";
-import { MediaAccessExpiredError } from "../../../src/modules/media/supabase-media-access.ts";
-import { createMediaProxyUrl, hashScopedLinkToken, verifyMediaProxySignature, type MediaAccessSource } from "../../../src/modules/media/media-proxy-contract.ts";
+import { fetchPrivateMedia, MediaAccessExpiredError, MediaAccessUnavailableError } from "../../../src/modules/media/supabase-media-access.ts";
+import { createMediaProxyUrl, hashScopedLinkToken, validatePrivateMediaSource, verifyMediaProxySignature, type MediaAccessSource } from "../../../src/modules/media/media-proxy-contract.ts";
 
 const id = "a0222300-0000-4000-8000-000000000011";
 const token = "x".repeat(43);
@@ -27,6 +27,38 @@ function session(userId: string | null): SessionProvider {
 function cookieRequest(url: string, cookie?: string): Request {
   return new Request(url, { headers: cookie ? { cookie } : {} });
 }
+
+test("Storage download uses the configured origin and refuses redirected responses", async (t) => {
+  const env = {
+    NEXT_PUBLIC_SUPABASE_URL: "https://storage.eve.example",
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "synthetic-publishable-key",
+    SUPABASE_SECRET_KEY: "synthetic-server-key",
+  };
+  const originalEnv = Object.entries(env).map(([key]) => [key, process.env[key]] as const);
+  t.after(() => {
+    for (const [key, value] of originalEnv) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  Object.assign(process.env, env);
+
+  const request = t.mock.method(globalThis, "fetch", async (url: URL, options: RequestInit) => {
+    assert.equal(url.toString(), `https://storage.eve.example/storage/v1/object/eve-private-task/${id}`);
+    assert.equal(options.redirect, "error");
+    assert.equal(options.cache, "no-store");
+    return new Response(null, { status: 302, headers: { location: "https://elsewhere.example/object" } });
+  });
+  await assert.rejects(fetchPrivateMedia(source), MediaAccessUnavailableError);
+  assert.equal(request.mock.callCount(), 1);
+});
+
+test("private media sources are restricted to the matching bucket and exact media object key", () => {
+  assert.equal(validatePrivateMediaSource(source, id), true);
+  assert.equal(validatePrivateMediaSource({ ...source, bucket: "eve-private-receipt" }, id), false);
+  assert.equal(validatePrivateMediaSource({ ...source, object_key: `archive/${id}` }, id), false);
+  assert.equal(validatePrivateMediaSource({ ...source, object_key: `https://elsewhere.example/${id}` }, id), false);
+});
 
 test("proxy signatures bind media, expiry and authorization mode and expire after five minutes", async () => {
   const signed = await createMediaProxyUrl({ baseUrl: "https://eve.example/api/v1/media/x/access", mediaId: id,
@@ -118,10 +150,12 @@ test("each scoped content GET checks its cookie, signed URL and live source befo
     signingSecret: secret, token, linkExpiresAt: source.link_expires_at, nowSeconds: Math.floor(Date.now() / 1000) });
   let sourceCalls = 0;
   let storageCalls = 0;
+  let revoked = false;
   const resolve = async (scope: string, mediaId: string) => {
     sourceCalls++;
     assert.equal(scope, tokenHash);
     assert.equal(mediaId, id);
+    if (revoked) throw new MediaAccessExpiredError();
     return source;
   };
   const fetchObject = async () => {
@@ -141,6 +175,13 @@ test("each scoped content GET checks its cookie, signed URL and live source befo
   assert.equal(response.headers.get("content-type"), "image/png");
   assert.deepEqual([...new Uint8Array(await response.arrayBuffer())], [1, 2, 3, 4]);
   assert.equal(sourceCalls, 1);
+  assert.equal(storageCalls, 1);
+
+  revoked = true;
+  const replay = await handleScopedMediaContent(cookieRequest(url, `eve_scope=${tokenHash}`), token, id, resolve, secret, fetchObject);
+  assert.equal(replay.status, 410);
+  assert.equal(replay.headers.get("cache-control"), "private, no-store");
+  assert.equal(sourceCalls, 2);
   assert.equal(storageCalls, 1);
 });
 
