@@ -10,7 +10,7 @@ function mount(panel) {
   const offer = panel.querySelector("[data-stay-quote]");
   const fallback = panel.querySelector("textarea");
   const words = panel.dataset;
-  const currency = new Intl.NumberFormat(document.documentElement.lang);
+  const currency = new Intl.NumberFormat(document.documentElement.lang, { style: "currency", currency: "AZN" });
   const dateLabel = new Intl.DateTimeFormat(document.documentElement.lang, {
     dateStyle: "medium", timeZone: "UTC",
   });
@@ -91,8 +91,7 @@ function mount(panel) {
         if (quote.check_in !== check_in || quote.check_out !== check_out || quote.nights !== nights ||
             !Number.isSafeInteger(quote.total_minor) || quote.total_minor < 0 ||
             quote.currency !== "AZN" || quote.creates_reservation !== false) throw new Error("quote_invalid");
-        const cents = String(quote.total_minor % 100).padStart(2, "0");
-        offer.textContent = `${words.total} ${currency.format(Math.floor(quote.total_minor / 100))},${cents} ₼`;
+        offer.textContent = `${words.total} ${formatTotal(quote.total_minor, currency)}`;
       }
       copy.disabled = false;
       return { check_in, check_out, nights };
@@ -134,6 +133,14 @@ function mount(panel) {
   });
   panel.hidden = false;
   void refresh();
+}
+
+function formatTotal(minor, currency) {
+  const amount = BigInt(minor);
+  const fraction = String(amount % 100n).padStart(2, "0");
+  return currency.formatToParts(amount / 100n)
+    .map((part) => part.type === "fraction" ? fraction : part.value)
+    .join("");
 }
 
 function bookingWindow() {

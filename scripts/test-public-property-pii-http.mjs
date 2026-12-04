@@ -384,6 +384,16 @@ try {
   assert.ok(await page.getByText(label, { exact: true }).isVisible());
   assert.ok(await page.getByText("Gecəlik qiymət", { exact: true }).isVisible());
 
+  for (const [locale, expected] of [["ru", "Итого 123,45 AZN"], ["en", "Total AZN 123.45"]]) {
+    assert.equal((await page.goto(base + route(visible.slug) + "?locale=" + locale)).status(), 200);
+    assert.equal(await page.locator("html").getAttribute("lang"), locale);
+    await page.waitForFunction((date) =>
+      [...document.querySelector("select[name=arrival]").options].some((option) => option.value === date), from);
+    await page.locator("select[name=arrival]").selectOption(from);
+    await page.locator("select[name=departure]").selectOption(booked);
+    await page.getByText(expected, { exact: true }).waitFor();
+  }
+
   const sitemap = await fetch(base + "/sitemap.xml");
   assert.ok([200, 404].includes(sitemap.status));
   assert.ok(!(await sitemap.text()).includes(route(visible.slug)));
