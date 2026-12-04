@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { once } from "node:events";
 import { createClient } from "@supabase/supabase-js";
 import sharp from "sharp";
 import { getSupabasePublicConfig } from "../src/lib/env/supabase-public.ts";
@@ -34,10 +35,11 @@ const derivative = `public-photo/${media}`;
 const orphanDerivative = `public-photo/${orphan}`;
 const image = await sharp({ create: { width: 24, height: 12, channels: 3, background: "#e4a012" } })
   .withMetadata({ orientation: 6 }).jpeg().toBuffer();
+const psqlArgs = ["exec", "-i", `supabase_db_${projectId}`, "psql", "-X", "-qAt",
+  "-U", "supabase_admin", "-d", "postgres", "-v", "ON_ERROR_STOP=1"];
 
 function sql(statement: string): string {
-  return execFileSync("docker", ["exec", "-i", `supabase_db_${projectId}`, "psql", "-X", "-qAt",
-    "-U", "supabase_admin", "-d", "postgres", "-v", "ON_ERROR_STOP=1"], { input: statement, encoding: "utf8" }).trim();
+  return execFileSync("docker", psqlArgs, { input: statement, encoding: "utf8" }).trim();
 }
 
 async function upload(key: string) {
@@ -79,6 +81,20 @@ try {
   for (const key of [media, derivative]) {
     const directRead = await anonymous.storage.from("eve-public-property").download(key);
     assert.ok(directRead.error, "Storage does not expose public-classification bytes directly");
+  }
+
+  const lock = spawn("docker", psqlArgs);
+  const lockExit = once(lock, "exit");
+  try {
+    const locked = once(lock.stdout, "data", { signal: AbortSignal.timeout(5000) });
+    lock.stdin.write(`begin; select id from app_private.media_assets where id='${orphan}' for update;\n`);
+    const [ready] = await locked;
+    assert.equal(String(ready).trim(), orphan);
+    assert.deepEqual(await cleanupExpiredMedia(), { claimed: 0, completed: 0, retryable: 0 });
+  } finally {
+    lock.stdin.end("rollback;\n");
+    const [code] = await lockExit;
+    assert.equal(code, 0, "synthetic concurrent lock session closed");
   }
 
   const cleanup = await cleanupExpiredMedia();
