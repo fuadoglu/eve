@@ -109,6 +109,16 @@ do $$ declare v_today date := (statement_timestamp() at time zone 'Asia/Baku')::
 end $$;
 reset role;
 
+update app_private.public_pages set published_snapshot='{"schema_version":"1","nightly_minor":0}'::jsonb
+where property_id='02523000-0000-4000-8000-000000000001';
+set local role service_role;
+do $$ declare v_today date := (statement_timestamp() at time zone 'Asia/Baku')::date; begin
+  if api.quote_public_stay_for_server('public-quote-test-0252',v_today+2,v_today+3)->>'total_minor' is distinct from '0' then
+    raise exception 'explicit zero nightly price was lost';
+  end if;
+end $$;
+reset role;
+
 update app_private.public_pages set published_snapshot='{"schema_version":"1","nightly_minor":9007199254740991}'::jsonb
 where property_id='02523000-0000-4000-8000-000000000001';
 set local role service_role;

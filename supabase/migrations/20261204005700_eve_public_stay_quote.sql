@@ -33,7 +33,7 @@ begin
     and pp.published_snapshot->>'schema_version'='1';
   if not found
      or jsonb_typeof(v_snapshot->'nightly_minor') is distinct from 'number'
-     or (v_snapshot->>'nightly_minor') !~ '^[1-9][0-9]*$' then
+     or (v_snapshot->>'nightly_minor') !~ '^(0|[1-9][0-9]*)$' then
     raise exception using errcode='P0002',message='public_quote_unavailable';
   end if;
 
