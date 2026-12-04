@@ -2161,7 +2161,7 @@
       "parent_issue": 31,
       "milestone": "M5",
       "title": "Guide blokları və locale draft",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "EVE-009.3",
         "EVE-022.3"
@@ -2183,7 +2183,7 @@
       "out_of_scope": "Parent taskdan kənar modul/refaktor, provider faktının uydurulması, production publish.",
       "done_rule": "Owned fayllar, qəbul sübutu, müstəqil review və merged commit birlikdə olmalıdır.",
       "external_gates": [],
-      "expected_result": "Guide blokları və locale draft üçün nəzərdə tutulan konkret artefakt mövcuddur; aid müqavilə/constraint şəffaf yazılıb və müsbət nümunə doğrudur.",
+      "expected_result": "AZ/RU/EN locale qaralaması, scoped media, version və idempotency sınaqları PR #174 və merged-main CI ilə təsdiqlənib. Dərc, stable QR və real kamera qəbulu ayrıca qalır.",
       "parent_acceptance_reference": "AT20–21 camera scan"
     },
     {
