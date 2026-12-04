@@ -2313,7 +2313,7 @@
       "parent_issue": 32,
       "milestone": "M5",
       "title": "HTML/JSON/media PII sızma testi",
-      "status": "backlog",
+      "status": "in_progress",
       "depends_on": [
         "EVE-024.2"
       ],
