@@ -105,7 +105,7 @@ try {
   await page.getByRole("combobox", { name: "Şəkil", exact: true }).selectOption(photo);
   await page.getByLabel("Şəkil təsviri").fill("Giriş");
   await page.getByRole("button", { name: "Video əlavə et" }).click();
-  await page.getByLabel("YouTube keçidi").fill("https://www.youtube.com/watch?v=M7lc1UVf-VE");
+  await page.getByRole("textbox", { name: "YouTube keçidi", exact: true }).fill("https://www.youtube.com/watch?v=M7lc1UVf-VE");
   const saveResponse = page.waitForResponse((response) => response.url() === az && response.request().method() === "PUT");
   await page.getByRole("button", { name: "Qaralamanı saxla" }).click();
   const firstSave = await saveResponse;
