@@ -123,6 +123,7 @@ try {
     begin;
     delete from app_private.idempotency_keys where actor_scope='${actor}:finalizeMedia';
     delete from app_private.media_assets where id in ('${media}','${orphan}');
+    delete from app_private.public_pages where property_id='${property}';
     delete from app_private.properties where id='${property}';
     delete from app_private.owner_accounts where id='${owner}';
     delete from auth.users where id='${actor}';
