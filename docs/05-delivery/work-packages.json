@@ -2192,7 +2192,7 @@
       "parent_issue": 31,
       "milestone": "M5",
       "title": "Publish/safety-private təsnifatı",
-      "status": "backlog",
+      "status": "in_progress",
       "depends_on": [
         "EVE-023.1"
       ],

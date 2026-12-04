@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { handleGuideCreatePost, handleGuideListGet, handleGuideLocaleGet, handleGuideLocalePut, handleGuideMediaOptionsGet } from "../../../src/modules/guides/guide-handlers.ts";
+import { handleGuideCreatePost, handleGuideListGet, handleGuideLocaleGet, handleGuideLocalePut, handleGuideMediaOptionsGet, handleGuidePublishPost } from "../../../src/modules/guides/guide-handlers.ts";
 
 process.env.APP_BASE_URL ??= "http://localhost:3000";
 const guideId = "a0231000-0000-4000-8000-000000000001";
@@ -73,4 +73,28 @@ test("media picker response is bounded, typed, and has only safe fields", async 
   assert.equal(good.status, 200);
   const bad = await handleGuideMediaOptionsGet(guideId, async () => ({ items: [{ id: mediaId, kind: "image", object_key: "secret" }], next_cursor: null }));
   assert.equal(bad.status, 503);
+});
+
+test("guide publish requires the reviewed aggregate and draft versions plus a server publication ack", async () => {
+  const input = { expected_version: 3, locale: "az", draft_version: 2 };
+  const headers = { ...sameOrigin, "idempotency-key": "guide-publish-key-0001" };
+  const request = (data: object, origin = headers.origin) => new Request("http://localhost:3000/api/v1/guides", {
+    method: "POST", headers: { ...headers, origin }, body: JSON.stringify(data),
+  });
+  const published = { ...locale, published_at: "2026-12-04T00:00:00Z", guide_version: 4, guide_index_slug: slug };
+  let calls = 0;
+  const publish = async (id: string, payload: unknown, key: string) => {
+    calls++;
+    assert.equal(id, guideId);
+    assert.deepEqual(payload, input);
+    assert.equal(key, headers["idempotency-key"]);
+    return published;
+  };
+  assert.equal((await handleGuidePublishPost(request(input, "https://example.test"), guideId, publish)).status, 403);
+  assert.equal((await handleGuidePublishPost(request({ ...input, draft_version: 2147483647 }), guideId, publish)).status, 422);
+  assert.equal(calls, 0);
+  assert.equal((await handleGuidePublishPost(request(input), guideId, async () => locale)).status, 503);
+  const response = await handleGuidePublishPost(request(input), guideId, publish);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).data.guide_index_slug, slug);
 });

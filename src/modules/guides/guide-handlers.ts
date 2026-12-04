@@ -1,11 +1,12 @@
 import { getAppBaseUrl } from "../../lib/env/supabase-public.ts";
-import { isGuideLocale, isGuideUuid, parseGuide, parseGuideInput, parseGuideLocale, parseGuideLocaleInput, parseGuidePage, type GuideLocale } from "./guide-contract.ts";
+import { isGuideLocale, isGuideUuid, parseGuide, parseGuideInput, parseGuideLocale, parseGuideLocaleInput, parseGuidePage, parseGuidePublishInput, type GuideLocale } from "./guide-contract.ts";
 import { GuideError } from "./guide-error.ts";
 
 type CreateGuide = (input: NonNullable<ReturnType<typeof parseGuideInput>>, key: string) => Promise<unknown>;
 type ListGuides = (propertyId: string, cursor: string | null, limit: number) => Promise<unknown>;
 type GetLocale = (guideId: string, locale: GuideLocale) => Promise<unknown>;
 type SaveLocale = (guideId: string, locale: GuideLocale, input: NonNullable<ReturnType<typeof parseGuideLocaleInput>>, key: string) => Promise<unknown>;
+type PublishLocale = (guideId: string, input: NonNullable<ReturnType<typeof parseGuidePublishInput>>, key: string) => Promise<unknown>;
 type ListMedia = (guideId: string) => Promise<unknown>;
 
 export async function handleGuideCreatePost(request: Request, create: CreateGuide): Promise<Response> {
@@ -70,6 +71,24 @@ export async function handleGuideLocalePut(request: Request, guideId: string, lo
     }
     return json(200, { data: result, meta: { request_id: crypto.randomUUID() } });
   } catch (cause) { return fromError(cause, "Dil draft-ı saxlanmadı."); }
+}
+
+export async function handleGuidePublishPost(request: Request, guideId: string, publish: PublishLocale): Promise<Response> {
+  if (!sameOrigin(request)) return error(403, "FORBIDDEN", "Sorğu bu mənbədən qəbul edilmir.");
+  if (!isJson(request)) return error(400, "VALIDATION_ERROR", "Sorğunun formatı düzgün deyil.");
+  if (!isGuideUuid(guideId)) return error(400, "VALIDATION_ERROR", "Təlimat identifikatorunu yoxlayın.");
+  const key = request.headers.get("idempotency-key") ?? "";
+  if (!/^[A-Za-z0-9_-]{16,128}$/.test(key)) return error(400, "VALIDATION_ERROR", "Təkrar sorğu açarı düzgün deyil.");
+  const body = await readJson(request);
+  if (!body.ok) return error(400, "VALIDATION_ERROR", "Sorğunun formatı düzgün deyil.");
+  const input = parseGuidePublishInput(body.value);
+  if (!input) return error(422, "VALIDATION_ERROR", "Dil və qaralama versiyasını yoxlayın.");
+  try {
+    const result = parseGuideLocale(await publish(guideId.toLowerCase(), input, key));
+    if (!result || result.guide_id !== guideId.toLowerCase() || result.locale !== input.locale ||
+      result.version !== input.draft_version || !result.published_at) throw new Error("invalid_guide_publication_ack");
+    return json(200, { data: result, meta: { request_id: crypto.randomUUID() } });
+  } catch (cause) { return fromError(cause, "Təlimatın dərci təsdiqlənmədi."); }
 }
 
 export async function handleGuideMediaOptionsGet(guideId: string, list: ListMedia): Promise<Response> {

@@ -214,7 +214,9 @@ Panel AZ/RU/EN locale üzrə ən son qaralamanı və ya mövcud dərc edilmiş v
 | GET /public/properties/{slug}/availability | readPublicAvailability | public.availability.read / public_enabled | — → Availability |
 | POST /public/properties/{slug}/quote | quotePublicStay | public.quote / public_enabled | QuoteInput → Quote |
 | GET /public/guides/{slug} | readPublicGuide | public.guide.read / published_safety_or_active | — → PublicGuide |
-| GET /s/{token}/guest-guide | readGuestGuide | link.guest_guide.read / existing_link_window | — → GuestGuide |
+| GET /public/guides/{slug}/media/{mediaId} | readPublicGuideMedia | public.guide.read / cari locale | təsdiqli foto/video baytları |
+| GET /s/guest-guide | readScopedGuestGuide | link.guest_guide.read / existing_link_window | eve_scope cookie → GuestGuide |
+| GET /s/{token}/guest-guide | readGuestGuide (legacy) | link.guest_guide.read / existing_link_window | eve_scope cookie + matching path token → GuestGuide |
 | GET /billing/catalog | getBillingCatalog | owner / exempt | — → BillingCatalog |
 | GET /properties/{id}/subscription | getSubscription | owner / read_only | — → Subscription |
 | POST /billing/orders | createBillingOrder | owner / exempt | OrderCreate → BillingOrder |
@@ -239,6 +241,7 @@ Panel AZ/RU/EN locale üzrə ən son qaralamanı və ya mövcud dərc edilmiş v
 | GET /s/{token}/media/{id}/access | getScopedMediaAccess | link.media.read / existing_link_window | — → MediaAccess |
 | GET /media/{id}/content | readAuthenticatedMediaContent | media.read / read_only | — → validated private bytes |
 | GET /s/{token}/media/{id}/content | readScopedMediaContent | link.media.read / existing_link_window | — → scoped validated private bytes |
+| GET /s/media/{id}/content | readScopedSessionMediaContent | link.media.read / existing_link_window | — → scoped validated private bytes |
 | POST /link-session | exchangeScopedLink | anonymous.link_exchange / existing_link_window | LinkSessionInput → LinkSessionResult |
 | GET /public/guide-indexes/{slug} | readPublicGuideIndex | public.guide.read / published_safety_or_active | — → PublicGuideIndex |
 
