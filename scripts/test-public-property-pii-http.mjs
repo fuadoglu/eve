@@ -280,11 +280,18 @@ try {
   assert.equal(draft.title, title);
   assert.deepEqual(await missing(initial.slug), unknown, "staged page and photo remain unavailable");
 
+  const [from, booked, checkout, blockStart, afterBlock, to] = JSON.parse(sql(
+    "select json_build_array(current_date+1,current_date+2,current_date+4,current_date+5,current_date+7,current_date+8)",
+  ));
+  const availabilityQuery = new URLSearchParams({ from, to });
+  const availabilityUrl = (slug) => `${base}${projectJson(slug)}/availability?${availabilityQuery}`;
+
   let visible = await savedSettings(ownerActor, 2, { enabled: true });
   const unexposed = await jsonAt(projectJson(visible.slug));
   assert.equal(unexposed.price_enabled, false);
   assert.equal(unexposed.dates_enabled, false);
   assert.ok(!("nightly_minor" in unexposed) && !("map" in unexposed));
+  assert.equal((await fetch(availabilityUrl(visible.slug))).status, 404);
 
   visible = await savedSettings(ownerActor, visible.version, { show_price: true, show_map: true, show_dates: true });
   const approximate = await jsonAt(projectJson(visible.slug));
@@ -293,6 +300,15 @@ try {
   assert.equal(approximate.dates_enabled, true);
   assert.ok(!("availability" in approximate) && !("available_nights" in approximate));
   assert.deepEqual(approximate.map, { latitude: 40.42, longitude: 49.88, precision: "approximate" });
+
+  const availability = await fetch(availabilityUrl(visible.slug));
+  assert.equal(availability.status, 200);
+  publicHeaders(availability);
+  const dates = (await availability.json()).data;
+  assert.deepEqual(dates.available_nights, [from, checkout, afterBlock]);
+  assert.deepEqual(dates.valid_departures, [booked, blockStart, to]);
+  assert.doesNotMatch(JSON.stringify(dates), /block_reason|guest|owner_account_id|occupancy/);
+
 
   const incompleteExact = await authenticated(settings, ownerActor, "PATCH", {
     expected_version: visible.version, show_exact_address: true,
@@ -372,6 +388,7 @@ try {
     expected_version: visible.version,
   }));
   assert.notEqual(rotated.slug, prior);
+  assert.equal((await fetch(availabilityUrl(prior))).status, 404);
   assert.deepEqual(await missing(prior), unknown, "rotated HTML, JSON and image responses match unknown");
   assert.equal((await jsonAt(projectJson(rotated.slug))).public_id, rotated.slug);
   const newImage = await fetch(base + photoRoute(rotated.slug));
@@ -380,6 +397,7 @@ try {
 
   sql(`update app_private.subscriptions set current_end=now()-interval '1 minute' where property_id='${property}'`);
   assert.deepEqual(await missing(rotated.slug), unknown, "expired entitlement responses match unknown");
+  assert.equal((await fetch(availabilityUrl(rotated.slug))).status, 404);
   console.log("PASS AT22–24 public privacy surfaces on disposable Supabase PostgreSQL 17, Auth, Storage, Next production and Chromium");
 } catch (error) {
   // Print only generic Next errors. DB, Auth and Storage payloads stay out of CI logs.
