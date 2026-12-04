@@ -219,7 +219,8 @@ async function readRpc(name: "read_public_guide" | "read_public_guide_index" | "
   try { result = await getApiClient().schema("api").rpc(name, args); }
   catch { throw new PublicGuideUnavailableError("public_guide_read_unavailable"); }
   if (result.error) {
-    if (result.error.code === "P0002") return null;
+    if (result.error.code === "P0002" ||
+        (name === "get_public_guide_media_for_server" && result.error.code === "42501")) return null;
     throw new PublicGuideUnavailableError("public_guide_read_unavailable");
   }
   return result.data;
