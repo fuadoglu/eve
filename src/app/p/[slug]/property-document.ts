@@ -7,18 +7,30 @@ const WORDS = {
     room: "Otaq", bed: "Yataq", guests: "Maksimum qonaq", checkIn: "Giriş", checkOut: "Çıxış",
     price: "Gecəlik qiymət", amenities: "İmkanlar", rules: "Ev qaydaları", location: "Təxmini mövqe",
     languageName: "Azərbaycan dili",
+    stay: ["Tarix seç", "Giriş", "Çıxış", "Tarix seçin", "Tarixləri kopyala", "Gecə sayı",
+      "Tarixlər yoxlanılır…", "Bu aralıqda boş gecə yoxdur.", "Seçilmiş tarixlər artıq əlçatan deyil.",
+      "Tarixlər hazırda əlçatan deyil.", "Qiymət əlçatan deyil.", "Cəmi", "Tarixlər kopyalandı.",
+      "Mətni seçib kopyalayın."],
   },
   ru: {
     languages: "Язык страницы", gallery: "Фотографии", details: "О жилье",
     room: "Комнаты", bed: "Спальные места", guests: "Максимум гостей", checkIn: "Заезд", checkOut: "Выезд",
     price: "Цена за ночь", amenities: "Удобства", rules: "Правила дома", location: "Примерное расположение",
     languageName: "Русский",
+    stay: ["Выбрать даты", "Заезд", "Выезд", "Выберите дату", "Скопировать даты", "Ночей",
+      "Проверяем даты…", "В этом периоде нет свободных ночей.", "Выбранные даты больше недоступны.",
+      "Даты сейчас недоступны.", "Цена недоступна.", "Итого", "Даты скопированы.",
+      "Выделите и скопируйте текст."],
   },
   en: {
     languages: "Page language", gallery: "Photos", details: "About the property",
     room: "Rooms", bed: "Beds", guests: "Maximum guests", checkIn: "Check-in", checkOut: "Check-out",
     price: "Nightly price", amenities: "Amenities", rules: "House rules", location: "Approximate location",
     languageName: "English",
+    stay: ["Choose dates", "Check-in", "Check-out", "Choose a date", "Copy dates", "Nights",
+      "Checking dates…", "There are no available nights in this period.", "The selected dates are no longer available.",
+      "Dates are currently unavailable.", "A price is unavailable.", "Total", "Dates copied.",
+      "Select and copy the text."],
   },
 };
 
@@ -49,6 +61,18 @@ const STYLE = `
   dt{color:#475569}
   dd{font-weight:650;margin:0}
   ul{padding-inline-start:1.25rem}
+  .stay-selector{margin-block:1.25rem;padding:1.1rem;border:1px solid #cbd5e1;border-radius:.75rem;background:#fff}
+  .stay-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.75rem}
+  .stay-selector label{display:grid;gap:.35rem;font-weight:650}
+  .stay-selector select,.stay-selector button,.stay-selector textarea{font:inherit;min-height:44px;padding:.4rem .7rem;border:1px solid #64748b;border-radius:.5rem;max-width:100%}
+  .stay-selector select{background:#fff;color:#0f172a}
+  .stay-selector button{background:#115e59;color:#fff;margin-block-start:.5rem}
+  .stay-selector button:disabled{background:#e2e8f0;color:#475569}
+  .stay-selector :focus-visible{outline:3px solid #0f766e;outline-offset:3px}
+  .stay-selector [data-stay-quote]{font-weight:750;margin-block-start:.6rem}
+  .stay-selector textarea{display:block;width:100%;margin-block-start:.75rem}
+  .stay-selector textarea[hidden]{display:none}
+
 `;
 
 const styleHash = createHash("sha256").update(STYLE).digest("base64");
@@ -103,11 +127,32 @@ export function renderPublishedProperty(property: PublishedProperty): string {
     <main>
       <h1>${escapeHtml(property.title)}</h1>
       ${property.area_label ? `<p class="area">${escapeHtml(property.area_label)}</p>` : ""}
-      ${photos}${details}
+      ${photos}${property.dates_enabled ? renderStaySelector(property, copy.stay) : ""}${details}
       ${textList(copy.amenities, property.amenities)}
       ${textList(copy.rules, property.rules)}
       ${location}
-    </main>`, sharing);
+    </main>`, sharing, property.dates_enabled);
+}
+
+function renderStaySelector(property: PublishedProperty, labels: string[]): string {
+  const [title, checkIn, checkOut, placeholder, copy, nights, loading, empty, changed, unavailable,
+    noPrice, total, copied, copyUnavailable] = labels.map(escapeHtml);
+  return `<section class="stay-selector" hidden aria-labelledby="public-stay-heading"
+    data-stay-selector="/api/v1/public/properties/${escapeHtml(property.public_id)}"
+    data-price="${property.price_enabled && property.nightly_minor != null}"
+    data-check-in="${checkIn}" data-check-out="${checkOut}" data-nights="${nights}" data-loading="${loading}"
+    data-empty="${empty}" data-changed="${changed}" data-unavailable="${unavailable}" data-no-price="${noPrice}"
+    data-total="${total}" data-copied="${copied}" data-copy-unavailable="${copyUnavailable}">
+    <h2 id="public-stay-heading">${title}</h2>
+    <div class="stay-fields">
+      <label>${checkIn}<select name="arrival" disabled><option value="">${placeholder}</option></select></label>
+      <label>${checkOut}<select name="departure" disabled><option value="">${placeholder}</option></select></label>
+    </div>
+    <p data-stay-quote aria-live="polite"></p>
+    <p data-stay-status role="status"></p>
+    <button type="button" disabled>${copy}</button>
+    <textarea readonly hidden rows="4" aria-label="${copy}"></textarea>
+  </section>`;
 }
 
 export function renderPublicStatus(title: string, message: string): string {
@@ -129,7 +174,7 @@ function textList(title: string, items: string[]): string {
   return `<section class="details"><h2>${escapeHtml(title)}</h2><ul>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul></section>`;
 }
 
-function document(locale: string, title: string, body: string, sharing = ""): string {
+function document(locale: string, title: string, body: string, sharing = "", interactive = false): string {
   return `<!doctype html>
 <html lang="${locale}">
 <head>
@@ -139,6 +184,7 @@ function document(locale: string, title: string, body: string, sharing = ""): st
   <title>${escapeHtml(title)}</title>
   ${sharing}
   <style>${STYLE}</style>
+  ${interactive ? '<script type="module" src="/stay-selector.mjs"></script>' : ""}
 </head>
 <body>${body}</body>
 </html>`;
