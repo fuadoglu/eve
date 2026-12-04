@@ -211,6 +211,7 @@ try {
   const index = (await indexRes.json()).data;
   assert.ok(index.guides.some((item) => item.slug === slug));
   assert.ok(index.guides.some((item) => item.slug === safety.stable_slug && item.title === safetyTitle));
+  assert.ok(index.guides.every((item) => item.locale === "az"), "each index guide records selected locale");
   assert.ok(!JSON.stringify(index).includes(fixtureLabel), "private property name is absent from public index");
   const safetySlug = safety.stable_slug;
   assert.ok(safetySlug);
@@ -276,6 +277,7 @@ try {
   await page.goto(`${base}/s/${rawToken}`);
   await page.getByRole("button", { name: "Eve-də aç" }).click();
   await page.getByText(`${fixtureLabel} qonaq məxfisi`, { exact: true }).waitFor();
+  await page.locator('article[lang="az"]').waitFor();
   const guestCookie = (await context.cookies(base)).find((cookie) => cookie.name === "eve_scope");
   assert.ok(guestCookie?.httpOnly && guestCookie.path === "/api/v1/s/");
   assert.equal(guestCookie.value, tokenHash);
